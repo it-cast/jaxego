@@ -52,7 +52,11 @@ const LABELS: Record<TrackingState, string> = {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ol class="jx-timeline" aria-label="Andamento da entrega">
+    <ol
+      class="jx-timeline"
+      [class.jx-timeline--auto]="orientation === 'auto'"
+      aria-label="Andamento da entrega"
+    >
       @for (step of steps(); track step.state) {
         <li
           class="jx-timeline__step"
@@ -78,6 +82,12 @@ const LABELS: Record<TrackingState, string> = {
 export class TrackingTimelineComponent {
   private readonly _state = signal<TrackingState>('CRIADA');
   private readonly _entries = signal<TimelineEntry[]>([]);
+
+  /**
+   * 'vertical' (padrão): a linha em pé, como no rastreio público e no celular.
+   * 'auto': deita a linha quando o contêiner tem 640px ou mais (detalhe da entrega na web).
+   */
+  @Input() orientation: 'vertical' | 'auto' = 'vertical';
 
   @Input({ required: true })
   set state(value: TrackingState) {

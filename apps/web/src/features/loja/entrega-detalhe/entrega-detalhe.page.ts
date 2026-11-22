@@ -407,12 +407,14 @@ import { faStar, faBan, faCopy, faCheck } from '@fortawesome/free-solid-svg-icon
         border-radius: var(--jx-radius-sm);
       }
       /* Timeline horizontal */
+      /* "A linha" (layout v4): estados como estações. Cheio = feito, anel tangerina = agora,
+         vazado = falta. Forma + rótulo carregam o estado, não só a cor. */
       .jx-detail__htl {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 0;
         overflow-x: auto;
-        padding: var(--jx-space-3) 0;
+        padding: var(--jx-space-3) 4px;
         scrollbar-width: none;
       }
       .jx-detail__htl::-webkit-scrollbar { display: none; }
@@ -420,34 +422,44 @@ import { faStar, faBan, faCopy, faCheck } from '@fortawesome/free-solid-svg-icon
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 4px;
-        min-width: 72px;
+        gap: var(--jx-space-2);
+        width: 72px;
         color: var(--text-muted);
         font-size: var(--jx-text-xs);
         text-align: center;
         flex-shrink: 0;
       }
+      .jx-detail__htl-dot {
+        box-sizing: border-box;
+        width: 13px;
+        height: 13px;
+        border: 3px solid var(--border-strong);
+        border-radius: var(--jx-radius-full);
+        background: var(--surface-elevated);
+        font-size: 0;
+        line-height: 0;
+        color: transparent;
+      }
       .jx-detail__htl-step--done {
         color: var(--text);
-        .jx-detail__htl-dot { color: var(--success); }
+        .jx-detail__htl-dot { background: var(--text); border-color: var(--text); }
       }
       .jx-detail__htl-step--current {
         color: var(--text);
-        .jx-detail__htl-dot { color: var(--brand); font-size: 1.1em; }
-        .jx-detail__htl-label { font-weight: 600; color: var(--brand); }
+        .jx-detail__htl-dot { border-color: var(--brand); box-shadow: 0 0 0 4px var(--brand-wash-border); }
+        .jx-detail__htl-label { font-weight: var(--jx-weight-bold); }
       }
-      .jx-detail__htl-dot { font-size: 1em; line-height: 1; }
       .jx-detail__htl-label { line-height: 1.2; }
       .jx-detail__htl-line {
         flex: 1;
         min-width: 16px;
-        height: 1px;
+        height: 3px;
         background: var(--border-strong);
         align-self: flex-start;
-        margin-top: 0.5em;
+        margin: 5px -30px 0;
         flex-shrink: 0;
       }
-      .jx-detail__htl-line--done { background: var(--success); }
+      .jx-detail__htl-line--done { background: var(--text); }
       /* Cards */
       .jx-detail__card {
         background: var(--surface-elevated, var(--surface));

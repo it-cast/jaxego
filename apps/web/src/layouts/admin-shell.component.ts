@@ -41,13 +41,13 @@ export class AdminShellComponent {
     { path: 'inicio', label: 'Painel', icon: faGaugeHigh },
     { path: 'entregas', label: 'Entregas', icon: faTruckFast },
     { path: 'equipes', label: 'Equipes', icon: faPeopleGroup },
-    { path: 'config', label: 'Configurações', icon: faGear },
+    { path: 'config', label: 'Configurações', shortLabel: 'Ajustes', icon: faGear },
     { path: 'zonas', label: 'Zonas', icon: faLayerGroup },
     { path: 'bairros', label: 'Bairros', icon: faMapPin },
     { path: 'lojas', label: 'Lojas', icon: faStore },
     { path: 'rastro', label: 'Rastro', icon: faRoute },
     { path: 'disputas', label: 'Disputas', icon: faScaleBalanced },
-    { path: 'api-keys', label: 'Chaves de API', icon: faKey },
+    { path: 'api-keys', label: 'Chaves de API', shortLabel: 'API', icon: faKey },
   ];
 
   protected async logout(): Promise<void> {

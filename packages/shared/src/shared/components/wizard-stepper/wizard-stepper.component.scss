@@ -1,3 +1,8 @@
+// jx-wizard-stepper — mesma linguagem da "linha" (layout v4): etapas como estações.
+// Feito = nó cheio com check; atual = anel tangerina; falta = vazado. Tokens only (Gate 2).
+
+$line: 3px;
+
 .jx-stepper {
   display: block;
   margin: var(--jx-space-4) 0;
@@ -18,50 +23,57 @@
   align-items: center;
   gap: var(--jx-space-1);
   flex: 1 1 0;
+  min-width: 0;
   position: relative;
 }
 
-// Connector between nodes (uses ::before so it never needs a hex).
+// Trecho da linha entre os nós.
 .jx-stepper__item:not(:first-child)::before {
   content: '';
   position: absolute;
-  top: 16px;
+  top: calc(22px - $line / 2);
   left: -50%;
   width: 100%;
-  height: 2px;
-  background: var(--border);
+  height: $line;
+  background: var(--border-strong);
 }
 
 .jx-stepper__item--done::before,
 .jx-stepper__item--current::before {
-  background: var(--brand);
+  background: var(--text);
 }
 
 .jx-stepper__node {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   width: 32px;
   height: 32px;
   min-width: 32px;
+  margin: 6px 0;
   border-radius: var(--jx-radius-full);
-  background: var(--surface-sunken);
-  color: var(--text-subtle);
-  border: 2px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--text-muted);
+  border: $line solid var(--border-strong);
   font-family: var(--jx-font-mono);
   font-size: var(--jx-text-sm);
   font-weight: var(--jx-weight-semibold);
   z-index: 1;
 }
 
-// A completed node is a button (go back) — keep the touch target ≥44px.
+// Nó concluído é botão (voltar): alvo de toque de 44px.
 button.jx-stepper__node {
   cursor: pointer;
   padding: 0;
+  margin: 0;
   min-height: 44px;
   min-width: 44px;
   width: 44px;
   height: 44px;
+  border-width: 6px;
+  border-color: var(--surface);
+  background-clip: padding-box;
 }
 
 button.jx-stepper__node:focus-visible {
@@ -70,15 +82,14 @@ button.jx-stepper__node:focus-visible {
 }
 
 .jx-stepper__item--done .jx-stepper__node {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: var(--brand-contrast);
+  background-color: var(--text);
+  color: var(--surface-elevated);
 }
 
 .jx-stepper__item--current .jx-stepper__node {
   border-color: var(--brand);
-  color: var(--brand);
-  background: var(--surface-elevated);
+  color: var(--text);
+  box-shadow: 0 0 0 4px var(--brand-wash-border);
 }
 
 .jx-stepper__check {
@@ -89,20 +100,19 @@ button.jx-stepper__node:focus-visible {
 .jx-stepper__label {
   font-family: var(--jx-font-display);
   font-size: var(--jx-text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-subtle);
+  color: var(--text-muted);
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .jx-stepper__item--current .jx-stepper__label {
   color: var(--text);
-  font-weight: var(--jx-weight-semibold);
+  font-weight: var(--jx-weight-bold);
 }
 
 .jx-stepper__status {
   margin: var(--jx-space-2) 0 0;
   font-size: var(--jx-text-xs);
-  color: var(--text-subtle);
+  color: var(--text-muted);
   text-align: center;
 }

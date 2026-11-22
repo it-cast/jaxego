@@ -1,5 +1,14 @@
-// jx-tracking-timeline — vertical timeline. Shape + label carry meaning; persimmon
-// marks only the current step. Tokens only — no hex (Gate 2).
+// jx-tracking-timeline — "a linha" (layout v4): os estados da entrega como estações.
+// Forma + rótulo carregam o estado (cheio = feito, anel = agora, vazado = falta);
+// a tangerina marca só a etapa atual. Tokens only — no hex (Gate 2).
+
+$dot: 13px;
+$line: 3px;
+
+:host {
+  display: block;
+  container-type: inline-size;
+}
 
 .jx-timeline {
   list-style: none;
@@ -10,55 +19,77 @@
 }
 
 .jx-timeline__step {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: var(--jx-space-3);
   padding-bottom: var(--jx-space-4);
-  position: relative;
   color: var(--text-muted);
 
-  // Connecting line between markers.
-  &:not(:last-child) .jx-timeline__marker::after {
+  // Trecho da linha até a próxima estação.
+  &:not(:last-child)::before {
     content: '';
     position: absolute;
-    left: 50%;
-    top: 1.4em;
-    bottom: calc(-1 * var(--jx-space-4));
-    width: 1px;
-    transform: translateX(-50%);
+    left: calc(($dot - $line) / 2);
+    top: calc(4px + $dot);
+    bottom: -4px;
+    width: $line;
     background: var(--border-strong);
+  }
+
+  &:last-child {
+    padding-bottom: 0;
   }
 
   &--done {
     color: var(--text);
+
+    &::before {
+      background: var(--text);
+    }
+
     .jx-timeline__marker {
-      color: var(--success);
+      background: var(--text);
+      border-color: var(--text);
     }
   }
 
   &--current {
     color: var(--text);
+
     .jx-timeline__marker {
-      color: var(--brand); // persimmon accent — current step only
+      border-color: var(--brand);
+      box-shadow: 0 0 0 4px var(--brand-wash-border);
     }
+
     .jx-timeline__label {
-      font-weight: var(--jx-weight-semibold);
+      font-weight: var(--jx-weight-bold);
     }
   }
 }
 
+// O glifo (●/◉/○) continua no DOM para quem lê sem CSS; a forma é desenhada aqui.
 .jx-timeline__marker {
   flex: none;
   position: relative;
-  font-size: var(--jx-text-base);
-  line-height: 1.4;
-  color: var(--text-subtle);
+  z-index: 1;
+  box-sizing: border-box;
+  width: $dot;
+  height: $dot;
+  margin-top: 4px;
+  border: $line solid var(--border-strong);
+  border-radius: var(--jx-radius-full);
+  background: var(--surface-elevated);
+  font-size: 0;
+  line-height: 0;
+  color: transparent;
 }
 
 .jx-timeline__body {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
   font-family: var(--jx-font-body);
   font-size: var(--jx-text-sm);
 }
@@ -67,4 +98,37 @@
   font-family: var(--jx-font-mono);
   font-size: var(--jx-text-xs);
   color: var(--text-muted);
+}
+
+// Linha deitada: só quando o chamador pede ('auto') e há largura.
+@container (min-width: 640px) {
+  .jx-timeline--auto {
+    flex-direction: row;
+
+    .jx-timeline__step {
+      flex: 1 1 0;
+      flex-direction: column;
+      gap: var(--jx-space-2);
+      min-width: 0;
+      padding: 0 var(--jx-space-3) 0 0;
+
+      &:not(:last-child)::before {
+        left: $dot;
+        right: 0;
+        top: calc(($dot - $line) / 2);
+        bottom: auto;
+        width: auto;
+        height: $line;
+      }
+
+      &:last-child {
+        flex: 0 1 auto;
+        padding-right: 0;
+      }
+    }
+
+    .jx-timeline__marker {
+      margin-top: 0;
+    }
+  }
 }

@@ -30,7 +30,7 @@ export class EquipeShellComponent {
 
   protected readonly nav: ShellNavItem[] = [
     { path: 'painel', label: 'Painel', icon: faGaugeHigh },
-    { path: 'entregadores', label: 'Entregadores', icon: faUsers },
+    { path: 'entregadores', label: 'Entregadores', shortLabel: 'Equipe', icon: faUsers },
     { path: 'entregas', label: 'Entregas', icon: faBoxOpen },
     { path: 'zonas', label: 'Zonas', icon: faLayerGroup },
   ];

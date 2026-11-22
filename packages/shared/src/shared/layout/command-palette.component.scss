@@ -1,0 +1,134 @@
+// jx-command-palette — layout v4. Tokens only (Gate 2).
+
+.jx-cmd__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: var(--surface-overlay);
+}
+
+.jx-cmd {
+  position: fixed;
+  z-index: 210;
+  top: min(18vh, 140px);
+  left: 50%;
+  width: min(640px, calc(100vw - 2 * var(--jx-space-4)));
+  max-height: min(70vh, 560px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-elevated);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--jx-radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.jx-cmd__field {
+  display: flex;
+  align-items: center;
+  gap: var(--jx-space-3);
+  padding: 0 var(--jx-space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.jx-cmd__search {
+  color: var(--text-muted);
+}
+
+.jx-cmd__input {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--jx-text-md);
+
+  &::placeholder {
+    color: var(--text-muted);
+  }
+}
+
+.jx-cmd__kbd {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--jx-radius-sm);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-family: var(--jx-font-mono);
+  font-size: var(--jx-text-2xs);
+  font-weight: var(--jx-weight-semibold);
+}
+
+.jx-cmd__list {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--jx-space-2);
+}
+
+.jx-cmd__opt {
+  display: flex;
+  align-items: center;
+  gap: var(--jx-space-3);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--jx-space-3);
+  border: 0;
+  border-radius: var(--jx-radius-md);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--jx-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+// A opção ativa muda fundo E peso: não depende só de cor.
+.jx-cmd__opt--on {
+  background: var(--surface-hover);
+  font-weight: var(--jx-weight-semibold);
+}
+
+.jx-cmd__opt-icon {
+  flex: none;
+  width: 24px;
+  color: var(--text-muted);
+}
+
+.jx-cmd__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jx-cmd__hint {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--jx-text-xs);
+  font-weight: var(--jx-weight-regular);
+}
+
+.jx-cmd__empty {
+  margin: 0;
+  padding: var(--jx-space-5) var(--jx-space-4);
+  color: var(--text-muted);
+  font-size: var(--jx-text-sm);
+}
+
+.jx-cmd__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--jx-space-2);
+  margin: 0;
+  padding: var(--jx-space-2) var(--jx-space-4);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--jx-text-xs);
+}

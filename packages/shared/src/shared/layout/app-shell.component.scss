@@ -1,9 +1,9 @@
-// jx-app-shell — redesign v3 §6.1. Tokens only (Gate 2).
-// Breakpoint: drawer below 960px, fixed sidebar at/above.
+// jx-app-shell — layout v4 (wireframes/v4). Tokens only (Gate 2).
+// Breakpoint: gaveta abaixo de 960px; trilho fixo a partir dele.
 
 $bp: 960px;
-$w-open: 264px;
-$w-collapsed: 80px;
+$w-rail: 88px;
+$w-drawer: 264px;
 $topbar-h: 60px;
 
 :host {
@@ -18,52 +18,116 @@ $topbar-h: 60px;
 }
 
 // ---------------------------------------------------------------------------
-// Mobile topbar
+// Trilho / gaveta (azul-noite nos dois temas)
 // ---------------------------------------------------------------------------
-.jx-shell__topbar {
-  position: sticky;
-  top: 0;
-  z-index: 50;
+.jx-shell__rail {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 100;
+  width: min(86vw, $w-drawer);
   display: flex;
-  align-items: center;
-  gap: var(--jx-space-3);
-  height: $topbar-h;
-  padding: 0 var(--jx-space-3);
-  background: var(--topbar-bg);
-  backdrop-filter: saturate(1.4) blur(14px);
-  -webkit-backdrop-filter: saturate(1.4) blur(14px);
-  border-bottom: 1px solid var(--border);
+  flex-direction: column;
+  gap: var(--jx-space-2);
+  padding: var(--jx-space-4) var(--jx-space-3);
+  background: var(--nav-bg);
+  color: var(--nav-text);
+  border-right: 1px solid var(--nav-border);
+  transform: translateX(-102%);
+  transition: transform var(--jx-motion-normal) var(--jx-motion-easing-out);
+  overflow: hidden;
+
+  .jx-shell--open & {
+    transform: none;
+    box-shadow: var(--shadow-lg);
+  }
+
+  @media (min-width: $bp) {
+    transform: none;
+    width: $w-rail;
+    padding: var(--jx-space-3) var(--jx-space-2);
+  }
+}
+
+.jx-shell__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: var(--surface-overlay);
+  animation: jx-fade-in var(--jx-motion-normal) var(--jx-motion-easing-out);
 
   @media (min-width: $bp) {
     display: none;
   }
 }
 
-.jx-shell__topbar-brand {
-  display: inline-flex;
+.jx-shell__brand-row {
+  display: flex;
   align-items: center;
-  gap: var(--jx-space-2);
-  font-weight: var(--jx-weight-extrabold);
-  font-size: var(--jx-text-lg);
-  letter-spacing: -0.02em;
-  color: var(--text);
+  justify-content: space-between;
+  padding: 0 var(--jx-space-1) var(--jx-space-3);
+
+  @media (min-width: $bp) {
+    justify-content: center;
+    padding: 0 0 var(--jx-space-2);
+  }
 }
 
-.jx-shell__topbar-tag {
-  margin-left: auto;
-  padding: 4px 10px;
-  border-radius: var(--jx-radius-full);
-  background: var(--brand-wash);
-  color: var(--brand);
-  font-size: var(--jx-text-2xs);
-  font-weight: var(--jx-weight-bold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.jx-shell__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--jx-space-3);
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--jx-radius-md);
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.jx-shell__logo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--jx-radius-md);
+  background: var(--brand);
+  color: var(--brand-contrast);
+  font-weight: var(--jx-weight-extrabold);
+  font-size: var(--jx-text-xl);
+  letter-spacing: -0.04em;
+}
+
+.jx-shell__brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  white-space: nowrap;
+
+  @media (min-width: $bp) {
+    display: none;
+  }
+}
+
+.jx-shell__wordmark {
+  font-size: var(--jx-text-xl);
+  font-weight: var(--jx-weight-extrabold);
+  letter-spacing: -0.03em;
+  color: var(--jx-neutral-0);
+}
+
+.jx-shell__surface {
+  font-size: var(--jx-text-xs);
+  color: var(--nav-text-muted);
 }
 
 .jx-shell__icon-btn {
   display: inline-grid;
   place-items: center;
+  flex: none;
   width: 44px;
   height: 44px;
   border: 0;
@@ -76,132 +140,11 @@ $topbar-h: 60px;
   &:hover {
     background: var(--surface-hover);
   }
-}
 
-// ---------------------------------------------------------------------------
-// Logo mark
-// ---------------------------------------------------------------------------
-.jx-shell__logo {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--jx-radius-md);
-  background: var(--brand-gradient);
-  color: var(--jx-neutral-0);
-  font-weight: var(--jx-weight-extrabold);
-  font-size: var(--jx-text-xl);
-  letter-spacing: -0.04em;
-  box-shadow: var(--shadow-glow);
-}
-
-.jx-shell__logo--sm {
-  width: 30px;
-  height: 30px;
-  font-size: var(--jx-text-md);
-  border-radius: var(--jx-radius-sm);
-  box-shadow: none;
-}
-
-// ---------------------------------------------------------------------------
-// Sidebar (azul-noite in both themes)
-// ---------------------------------------------------------------------------
-.jx-shell__sidebar {
-  position: fixed;
-  inset: 0 auto 0 0;
-  z-index: 100;
-  width: min(86vw, $w-open);
-  display: flex;
-  flex-direction: column;
-  gap: var(--jx-space-2);
-  padding: var(--jx-space-4) var(--jx-space-3);
-  background: var(--nav-bg);
-  color: var(--nav-text);
-  border-right: 1px solid var(--nav-border);
-  transform: translateX(-102%);
-  transition:
-    transform var(--jx-motion-normal) var(--jx-motion-easing-out),
-    width var(--jx-motion-normal) var(--jx-motion-easing-out);
-  overflow: hidden;
-
-  // decorative tangerine glow at the top — warmth over the trust color
-  &::before {
-    content: '';
-    position: absolute;
-    inset: -120px -80px auto auto;
-    width: 260px;
-    height: 260px;
-    background: radial-gradient(closest-side, var(--brand-vivid), transparent);
-    opacity: 0.18;
-    pointer-events: none;
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
   }
-
-  .jx-shell--open & {
-    transform: none;
-    box-shadow: var(--shadow-lg);
-  }
-
-  @media (min-width: $bp) {
-    transform: none;
-    width: $w-open;
-
-    .jx-shell--collapsed & {
-      width: $w-collapsed;
-    }
-  }
-}
-
-.jx-shell__overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  background: var(--surface-overlay);
-  backdrop-filter: blur(2px);
-  animation: jx-fade-in var(--jx-motion-normal) var(--jx-motion-easing-out);
-
-  @media (min-width: $bp) {
-    display: none;
-  }
-}
-
-.jx-shell__brand-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 var(--jx-space-1) var(--jx-space-3);
-}
-
-.jx-shell__brand {
-  display: flex;
-  align-items: center;
-  gap: var(--jx-space-3);
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-}
-
-.jx-shell__brand-text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-  white-space: nowrap;
-}
-
-.jx-shell__wordmark {
-  font-size: var(--jx-text-xl);
-  font-weight: var(--jx-weight-extrabold);
-  letter-spacing: -0.03em;
-  color: var(--jx-neutral-0);
-}
-
-.jx-shell__surface {
-  font-size: var(--jx-text-2xs);
-  font-weight: var(--jx-weight-bold);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--jx-brand-300);
 }
 
 .jx-shell__close {
@@ -216,103 +159,59 @@ $topbar-h: 60px;
   }
 }
 
-// Context card (loja / área)
-.jx-shell__context {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--jx-space-3);
-  padding: var(--jx-space-3);
-  border-radius: var(--jx-radius-lg);
-  background: var(--nav-surface);
-  border: 1px solid var(--nav-border);
-  min-width: 0;
-}
-
-.jx-shell__avatar {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--jx-radius-full);
-  background: var(--jx-neutral-0);
-  color: var(--jx-neutral-900);
-  font-size: var(--jx-text-sm);
-  font-weight: var(--jx-weight-extrabold);
-}
-
-.jx-shell__context-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.jx-shell__context-title {
-  font-size: var(--jx-text-sm);
-  font-weight: var(--jx-weight-semibold);
-  color: var(--jx-neutral-0);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.jx-shell__context-sub {
-  font-size: var(--jx-text-xs);
-  color: var(--nav-text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-// Nav links
+// Links: linha (gaveta) ou ícone sobre rótulo (trilho).
 .jx-shell__nav {
-  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-top: var(--jx-space-3);
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-width: thin;
   scrollbar-color: var(--nav-surface-hover) transparent;
 }
 
-.jx-shell__link,
-.jx-shell__foot-btn {
-  position: relative;
+.jx-shell__link {
   display: flex;
   align-items: center;
   gap: var(--jx-space-3);
-  min-height: 44px;
+  flex: none;
   width: 100%;
+  min-height: 44px;
   padding: 0 var(--jx-space-3);
   border: 0;
   border-radius: var(--jx-radius-md);
   background: transparent;
   color: var(--nav-text-muted);
+  font: inherit;
   font-size: var(--jx-text-sm);
   font-weight: var(--jx-weight-medium);
   text-align: left;
   text-decoration: none;
-  white-space: nowrap;
+  cursor: pointer;
   transition:
     background var(--jx-motion-fast) var(--jx-motion-easing-out),
-    color var(--jx-motion-fast) var(--jx-motion-easing-out),
-    transform var(--jx-motion-fast) var(--jx-motion-easing-out);
+    color var(--jx-motion-fast) var(--jx-motion-easing-out);
 
   &:hover {
     background: var(--nav-surface-hover);
     color: var(--jx-neutral-0);
   }
 
-  &:active {
-    transform: scale(0.98);
-  }
-
   &:focus-visible {
     outline: none;
     box-shadow: var(--focus-ring);
+  }
+
+  @media (min-width: $bp) {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 60px;
+    padding: var(--jx-space-2) 2px;
+    font-size: var(--jx-text-2xs);
+    line-height: 1.15;
+    text-align: center;
   }
 }
 
@@ -322,113 +221,217 @@ $topbar-h: 60px;
   place-items: center;
   width: 24px;
   font-size: var(--jx-text-md);
+
+  @media (min-width: $bp) {
+    font-size: var(--jx-text-lg);
+  }
 }
 
 .jx-shell__link-label {
   overflow: hidden;
   text-overflow: ellipsis;
-}
+  white-space: nowrap;
 
-.jx-shell__link--on {
-  background: var(--nav-active-bg);
-  color: var(--nav-active-text);
-  font-weight: var(--jx-weight-semibold);
-  box-shadow: var(--shadow-glow);
-
-  &:hover {
-    background: var(--nav-active-bg);
-    color: var(--nav-active-text);
+  @media (min-width: $bp) {
+    display: none;
   }
 }
 
-// Footer
+.jx-shell__link-short {
+  display: none;
+
+  @media (min-width: $bp) {
+    display: -webkit-box;
+    max-width: 100%;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
+// Ativo: fundo tangerina + peso. O aria-current carrega o estado para leitor de tela.
+.jx-shell__link--on {
+  background: var(--brand);
+  color: var(--brand-contrast);
+  font-weight: var(--jx-weight-bold);
+
+  &:hover {
+    background: var(--brand);
+    color: var(--brand-contrast);
+  }
+}
+
 .jx-shell__footer {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding-top: var(--jx-space-3);
+  padding-top: var(--jx-space-2);
   border-top: 1px solid var(--nav-border);
 }
 
 .jx-shell__foot-btn--danger:hover {
-  background: var(--nav-surface-hover);
   color: var(--jx-dark-error);
 }
 
-.jx-shell__collapse {
+// ---------------------------------------------------------------------------
+// Corpo: barra superior + conteúdo
+// ---------------------------------------------------------------------------
+.jx-shell__body {
+  min-width: 0;
+
+  @media (min-width: $bp) {
+    margin-left: $w-rail;
+  }
+}
+
+.jx-shell__topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: var(--jx-space-3);
+  height: $topbar-h;
+  padding: 0 var(--jx-space-3);
+  background: var(--topbar-bg);
+  backdrop-filter: saturate(1.4) blur(14px);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+
+  @media (min-width: $bp) {
+    padding: 0 var(--jx-space-6);
+  }
+}
+
+.jx-shell__menu-btn {
+  @media (min-width: $bp) {
+    display: none;
+  }
+}
+
+.jx-shell__context {
+  display: flex;
+  align-items: baseline;
+  gap: var(--jx-space-2);
+  min-width: 0;
+}
+
+.jx-shell__context-title {
+  font-size: var(--jx-text-md);
+  font-weight: var(--jx-weight-bold);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.jx-shell__context-sub {
   display: none;
-  align-self: flex-end;
-  margin-top: var(--jx-space-1);
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--nav-border);
+  font-size: var(--jx-text-sm);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  @media (min-width: $bp) {
+    display: inline;
+  }
+}
+
+.jx-shell__topbar-tag {
+  flex: none;
+  padding: 2px 10px;
+  border: 1px solid var(--border-strong);
   border-radius: var(--jx-radius-full);
-  background: var(--nav-surface);
-  color: var(--nav-text-muted);
-  transition: background var(--jx-motion-fast);
+  color: var(--text-muted);
+  font-size: var(--jx-text-xs);
+  font-weight: var(--jx-weight-semibold);
+  white-space: nowrap;
+}
+
+// Botão da barra de comando: só ícone no celular, campo falso no desktop.
+.jx-shell__cmd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--jx-space-3);
+  flex: none;
+  margin-left: auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--jx-radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--jx-text-sm);
+  cursor: pointer;
+  transition:
+    background var(--jx-motion-fast),
+    border-color var(--jx-motion-fast);
 
   &:hover {
-    background: var(--nav-surface-hover);
-    color: var(--jx-neutral-0);
+    background: var(--surface-hover);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
   }
 
   @media (min-width: $bp) {
-    display: inline-grid;
-    place-items: center;
-  }
-}
+    justify-content: flex-start;
+    width: min(340px, 34vw);
+    padding: 0 var(--jx-space-3);
+    border-color: var(--border-strong);
+    background: var(--surface-elevated);
 
-// Collapsed rail (desktop only)
-@media (min-width: $bp) {
-  .jx-shell--collapsed {
-    .jx-shell__brand-text,
-    .jx-shell__link-label,
-    .jx-shell__context-text {
-      display: none;
-    }
-
-    .jx-shell__brand-row {
-      justify-content: center;
-    }
-
-    .jx-shell__context {
-      justify-content: center;
-      padding: var(--jx-space-2);
-      background: transparent;
-      border-color: transparent;
-    }
-
-    .jx-shell__link,
-    .jx-shell__foot-btn {
-      justify-content: center;
-      padding: 0;
-    }
-
-    .jx-shell__collapse {
-      align-self: center;
+    &:hover {
+      background: var(--surface-elevated);
+      border-color: var(--text-muted);
     }
   }
 }
 
-// ---------------------------------------------------------------------------
-// Main
-// ---------------------------------------------------------------------------
+.jx-shell__cmd-text,
+.jx-shell__cmd-kbd {
+  display: none;
+
+  @media (min-width: $bp) {
+    display: inline;
+  }
+}
+
+.jx-shell__cmd-text {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.jx-shell__cmd-kbd {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--jx-radius-sm);
+  background: var(--surface-sunken);
+  font-family: var(--jx-font-mono);
+  font-size: var(--jx-text-2xs);
+  font-weight: var(--jx-weight-semibold);
+}
+
 .jx-shell__main {
   min-width: 0;
-  transition: margin-left var(--jx-motion-normal) var(--jx-motion-easing-out);
-
-  @media (min-width: $bp) {
-    margin-left: $w-open;
-
-    .jx-shell--collapsed & {
-      margin-left: $w-collapsed;
-    }
-  }
 }
 
 .jx-shell__content {
-  max-width: 1440px;
+  max-width: 1600px;
   margin: 0 auto;
   padding: var(--jx-space-5) var(--jx-space-4) var(--jx-space-7);
 
@@ -444,9 +447,10 @@ $topbar-h: 60px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .jx-shell__sidebar,
-  .jx-shell__main,
-  .jx-shell__overlay {
+  .jx-shell__rail,
+  .jx-shell__overlay,
+  .jx-shell__link,
+  .jx-shell__cmd {
     transition: none;
     animation: none;
   }
