@@ -55,6 +55,10 @@ class CredentialsMixin:
     first_failed_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME, nullable=True)
     locked_until: Mapped[datetime | None] = mapped_column(UTC_DATETIME, nullable=True)
 
+    # Último login bem-sucedido (DEC-007) — aware UTC. Alimenta "conta parada há X dias"
+    # no admin e o aviso de acesso novo na tela de login. NULL = nunca logou.
+    last_login_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME, nullable=True)
+
 
 class TimestampMixin:
     """UTC created/updated timestamps as DATETIME(6)."""

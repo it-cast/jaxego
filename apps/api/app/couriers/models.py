@@ -98,6 +98,25 @@ class Courier(Base, AreaScopedMixin, CredentialsMixin, TimestampMixin):
     # Vehicle (D-01 etapa 3). plate nullable (bicycle / on-foot have none).
     vehicle_type: Mapped[str] = mapped_column(String(16), nullable=False, default="moto")
     vehicle_plate: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    # Modelo e cor (DEC-007): o destinatário reconhece "moto vermelha" no rastreio.
+    vehicle_model: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    vehicle_color: Mapped[str | None] = mapped_column(String(30), nullable=True)
+
+    # Contato de emergência (DEC-007) — usado pelo botão "Ajuda" da corrida ativa.
+    # [PII] de terceiro: mascarado nas saídas, nunca logado.
+    emergency_contact_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    emergency_contact_phone_e164: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
+    # Consentimento LGPD persistido (DEC-007): versão aceita + quando (aware UTC).
+    terms_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME, nullable=True)
+    # Opt-in explícito para avisos por WhatsApp (separado do consentimento do cadastro).
+    whatsapp_opt_in: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Como conheceu o Jaxegô (lista fechada em app.core.legal.REFERRAL_SOURCES).
+    referral_source: Mapped[str | None] = mapped_column(String(24), nullable=True)
+
+    # Meta de ganho por dia definida pelo próprio entregador, em centavos (DEC-007).
+    daily_goal_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # MEI (RN-024). mei_pending=True => may only work the "direct" payment flow;
     # a permanent regularisation banner is shown. mei_cnpj [PII-ish] — never logged.

@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.areas.models import Area
 from app.audit.service import write_audit
 from app.core.exceptions import AppError
+from app.core.legal import CURRENT_TERMS_VERSION
 from app.core.logging import mask_email, mask_phone
 from app.core.security import hash_password, verify_dummy
 from app.integrations.base import GeocodingPort, ReceitaPort
@@ -262,6 +263,15 @@ async def signup(
         receita_validated=receita_validated,
         revalidation_attempts=0,
         next_revalidation_at=otp_mod.expires_at() if revalidation_enqueued else None,
+        legal_name=body.legal_name,
+        contact_name=body.contact_name,
+        expected_monthly_deliveries=body.expected_monthly_deliveries,
+        pickup_instructions=body.pickup_instructions,
+        whatsapp_opt_in=body.whatsapp_opt_in,
+        referral_source=body.referral_source,
+        # `consent` já foi exigido True pelo schema: grava a prova (DEC-007).
+        terms_version=CURRENT_TERMS_VERSION,
+        terms_accepted_at=datetime.now(UTC),
     )
     session.add(merchant)
     try:

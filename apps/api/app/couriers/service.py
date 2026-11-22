@@ -19,6 +19,7 @@ All datetimes are aware UTC (TD-010).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Literal, cast
 
 import structlog
@@ -28,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.areas.models import Area
 from app.audit.service import write_audit
 from app.core.exceptions import AppError
+from app.core.legal import CURRENT_TERMS_VERSION
 from app.core.logging import mask_email, mask_phone
 from app.core.security import hash_password, verify_dummy
 from app.couriers import documents as docs_mod
@@ -193,6 +195,15 @@ async def signup(
         bank_account=body.bank_account,
         bank_account_digit=body.bank_account_digit,
         bank_account_type=body.bank_account_type,
+        vehicle_model=body.vehicle_model,
+        vehicle_color=body.vehicle_color,
+        emergency_contact_name=body.emergency_contact_name,
+        emergency_contact_phone_e164=body.emergency_contact_phone_e164,
+        whatsapp_opt_in=body.whatsapp_opt_in,
+        referral_source=body.referral_source,
+        # `consent` já foi exigido True pelo schema: grava a prova (DEC-007).
+        terms_version=CURRENT_TERMS_VERSION,
+        terms_accepted_at=datetime.now(UTC),
     )
     session.add(courier)
     await session.flush()

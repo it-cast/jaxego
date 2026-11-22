@@ -66,6 +66,9 @@ class Merchant(Base, AreaScopedMixin, CredentialsMixin, TimestampMixin):
     # Normalised document (digits/uppercase). [PII] — masked in outputs, never logged.
     document: Mapped[str] = mapped_column(String(20), nullable=False)
     trade_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    # Razão social e responsável (DEC-007): quem assina e com quem o admin fala.
+    legal_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    contact_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     category: Mapped[str] = mapped_column(String(40), nullable=False)
     # [PII] E.164 phone — masked in outputs, never logged.
     phone_e164: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -77,6 +80,18 @@ class Merchant(Base, AreaScopedMixin, CredentialsMixin, TimestampMixin):
     address_state: Mapped[str | None] = mapped_column(String(2), nullable=True)
 
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending_validation")
+
+    # Consentimento LGPD persistido (DEC-007): versão aceita + quando (aware UTC).
+    terms_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME, nullable=True)
+    # Opt-in explícito para avisos por WhatsApp (separado do consentimento do cadastro).
+    whatsapp_opt_in: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Como conheceu o Jaxegô (lista fechada em app.core.legal.REFERRAL_SOURCES).
+    referral_source: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    # Entregas por mês que a loja estima no cadastro: sugere avulso x assinatura.
+    expected_monthly_deliveries: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Recado padrão de coleta ("retirar no balcão dos fundos"), mostrado ao entregador.
+    pickup_instructions: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     # The store's id in the integrator's system (Menu Certo) — Phase 12 / D-03. The
     # public API maps `merchant_external_ref` → this store, SCOPED to the API key's

@@ -778,6 +778,17 @@ async def get_courier_profile(
                 reject_reason=d.reject_reason, reject_detail=d.reject_detail,
             ) for d in docs
         ],
+        vehicle_model=courier.vehicle_model,
+        vehicle_color=courier.vehicle_color,
+        emergency_contact_name=courier.emergency_contact_name,
+        emergency_contact_phone_masked=(
+            mask_phone(courier.emergency_contact_phone_e164)
+            if courier.emergency_contact_phone_e164
+            else None
+        ),
+        whatsapp_opt_in=courier.whatsapp_opt_in,
+        daily_goal_cents=courier.daily_goal_cents,
+        terms_version=courier.terms_version,
     )
 
 
@@ -792,6 +803,23 @@ async def update_courier_profile(
     courier = await _own_courier(session, courier_id=courier_id, user=user, scope=scope)
     if "full_name" in body and body["full_name"]:
         courier.full_name = body["full_name"]
+    # DEC-007 — extras validados por schema; só chaves presentes no corpo são aplicadas.
+    from pydantic import ValidationError
+
+    from app.couriers.schemas import CourierProfileExtrasUpdate
+
+    try:
+        extras = CourierProfileExtrasUpdate.model_validate(body)
+    except ValidationError as exc:
+        from fastapi import HTTPException
+
+        campos = sorted({str(e["loc"][0]) for e in exc.errors() if e.get("loc")})
+        raise HTTPException(status_code=422, detail=f"Campo inválido: {', '.join(campos)}") from exc
+    for campo in extras.model_fields_set:
+        valor = getattr(extras, campo)
+        if campo == "whatsapp_opt_in" and valor is None:
+            continue
+        setattr(courier, campo, valor or None if isinstance(valor, str) else valor)
     # team_id não é auto-editável (bloqueado a pedido do usuário) — só é
     # definido no cadastro; mudança de equipe fica reservada pra admin.
     if "password" in body and body["password"]:
