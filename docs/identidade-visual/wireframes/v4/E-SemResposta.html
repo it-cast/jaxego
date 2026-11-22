@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entregador · Oferta sem resposta · Jaxegô wireframe v4</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,600&family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap">
+<style>
+body{margin:0}
+.r{font-family:'Inter Tight',system-ui,sans-serif;color:#0F1426;background:#F6F7FB;font-size:14px;line-height:1.4;box-sizing:border-box}
+.r *{box-sizing:border-box}
+.r a{color:inherit}
+.m{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.mu{color:#4A5270}.sm{font-size:12px}.h{font-weight:700;letter-spacing:-.02em}.gr{color:#087A55}
+.bx{background:#fff;border:1px solid #C5CBDA;border-radius:10px}
+.dk{background:#0F1426;color:#F6F7FB}.dk .mu{color:#C5CBDA}
+.row{display:flex;gap:12px;align-items:center}.col{display:flex;flex-direction:column;gap:12px}.sp{flex:1}
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #0F1426;background:#fff;color:#0F1426;font:600 14px 'Inter Tight',system-ui,sans-serif;cursor:pointer;text-decoration:none}
+.bt.p{background:#CC4A08;border-color:#CC4A08;color:#fff}.bt.g{border-color:#C5CBDA}
+.ch{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid #9AA2B8;font-size:12px;background:#fff;color:#0F1426;white-space:nowrap}
+.ch.on{background:#0F1426;color:#fff;border-color:#0F1426}
+.in{min-height:44px;border:1px solid #9AA2B8;border-radius:8px;padding:0 12px;background:#fff;color:#0F1426;font:14px 'Inter Tight',system-ui,sans-serif;width:100%}
+.ph{background:repeating-linear-gradient(135deg,#EDEFF5 0 8px,#F6F7FB 8px 16px);border:1px dashed #9AA2B8;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#4A5270;font-size:12px;text-align:center;padding:8px}
+.nv{font:600 11px 'JetBrains Mono',monospace;color:#A63C08;border:1px solid #CC4A08;border-radius:4px;padding:0 5px;background:#fff;white-space:nowrap}
+.l{font-size:12px;color:#4A5270;font-weight:600}
+.k{font:600 11px 'JetBrains Mono',monospace;border:1px solid #9AA2B8;border-radius:4px;padding:1px 5px;background:#fff;color:#0F1426}
+.big{font:800 32px 'JetBrains Mono',monospace;letter-spacing:-.02em}
+.ln{display:flex}.ln>div{flex:1;border-top:3px solid #C5CBDA;padding:10px 8px 0 0;position:relative;font-size:12px}
+.ln>div:before{content:'';position:absolute;top:-8px;left:0;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid #9AA2B8;box-sizing:border-box}
+.ln>.d{border-top-color:#0F1426}.ln>.d:before{background:#0F1426;border-color:#0F1426}
+.ln>.c:before{border-color:#CC4A08;box-shadow:0 0 0 4px #FFCBA6}
+.lv{display:flex;flex-direction:column}.lv>div{border-left:3px solid #C5CBDA;padding:0 0 16px 16px;position:relative}
+.lv>div:before{content:'';position:absolute;left:-8px;top:0;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid #9AA2B8;box-sizing:border-box}
+.lv>.d{border-left-color:#0F1426}.lv>.d:before{background:#0F1426;border-color:#0F1426}.lv>.c:before{border-color:#CC4A08;box-shadow:0 0 0 4px #FFCBA6}
+.lv>div:last-child{border-left-color:transparent;padding-bottom:0}
+.t{width:100%;border-collapse:collapse;font-size:13px}.t th{text-align:left;font-weight:600;color:#4A5270;padding:8px 12px;border-bottom:1px solid #C5CBDA}.t td{padding:10px 12px;border-bottom:1px solid #E0E4EE}
+.s{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#5F6884}.s.a{background:#2F62E6}.s.c{background:#E08A00}.s.e{background:#087A55}.s.x{background:#D0353B}.s.w{background:#fff;border:2px solid #5F6884}
+.cm{background:#fff;border:1px solid #C5CBDA;border-bottom:2px dashed #9AA2B8;border-radius:6px 6px 0 0;padding:12px 14px}
+.br{position:absolute;height:24px;border-radius:4px;background:#0F1426;color:#fff;font:600 11px 'JetBrains Mono',monospace;padding:4px 6px;white-space:nowrap;overflow:hidden}
+.br.e{background:#087A55}.br.a{background:#2F62E6}.br.c{background:#FFC83D;color:#0F1426}.br.w{background:#fff;color:#0F1426;border:1px dashed #0F1426}
+.pn{position:absolute;transform:translate(-50%,-50%);min-width:28px;height:28px;border-radius:14px;background:#0F1426;color:#fff;font:700 12px 'JetBrains Mono',monospace;display:flex;align-items:center;justify-content:center;border:2px solid #fff;padding:0 7px;white-space:nowrap}
+.pn.o{background:#CC4A08}.pn.g{background:#087A55}
+.mp{position:relative;overflow:hidden;border-radius:10px;border:1px solid #C5CBDA}
+.ri{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;min-height:56px;border-radius:10px;color:#C5CBDA;font-size:11px;text-decoration:none;text-align:center}
+.ri i{width:20px;height:20px;border:2px solid currentColor;border-radius:6px;display:block}
+.ri.on{background:#CC4A08;color:#fff}
+.bar{height:10px;border-radius:5px;background:#E0E4EE;overflow:hidden}.bar>div{height:100%;background:#0F1426}
+.tg{width:52px;height:30px;border-radius:15px;background:#087A55;position:relative;border:0;flex:none}.tg:after{content:'';position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff}
+.tg.off{background:#9AA2B8}.tg.off:after{right:auto;left:3px}
+.sk{background:#E0E4EE;border-radius:6px;height:14px}
+</style>
+</head>
+<body>
+<!-- Wireframe v4 (DEC-007 / 2026-11-21). Dados de exemplo. A etiqueta "novo" marca recurso que o sistema ainda não tem. -->
+<div style="min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:24px;background:#C5CBDA"><div class="r" style="width:390px;height:844px;position:relative;overflow:hidden;display:flex;flex-direction:column;border-radius:24px;box-shadow:0 16px 40px rgba(15,20,38,.25)"><div class="col" style="padding:28px 20px 20px;gap:16px;flex:1">
+<span class="h" style="font-size:24px;line-height:1.15">Uma oferta passou sem resposta</span>
+<div class="cm col" style="gap:4px"><div class="row"><span class="h" style="flex:1">Pizzaria do Zé para Cidade Nova</span><span class="m h mu">R$ 8,00</span></div><span class="sm mu">20:31, você tinha 30 segundos. Ela seguiu para outro entregador.</span></div>
+<div class="bx col" style="padding:14px;gap:6px"><span class="h">O que isso muda</span><span class="sm">É a 2ª oferta sem resposta hoje. Cada uma tira <span class="m h">0,15</span> do seu score. Recusar não tira nada.</span><span class="sm mu">Com 3 seguidas, você fica offline sozinho para não perder mais.</span></div>
+<div class="col" style="gap:8px">
+<span class="l">O que você quer fazer agora</span>
+<a class="bt p" href="E-Rua.html" style="min-height:56px;font-size:16px">Continuar online</a>
+<button class="bt" style="min-height:52px">Pausar por 15 minutos</button>
+<button class="bt g" style="min-height:52px">Ficar offline</button>
+</div>
+<div class="bx col" style="padding:4px 14px;gap:0">
+<div class="row" style="min-height:52px;border-bottom:1px solid #E0E4EE"><span style="flex:1">Som alto e vibração forte nas ofertas</span><button class="tg" aria-label="Desligar som alto"></button></div>
+<div class="row" style="min-height:52px"><span style="flex:1">Falar o valor da oferta em voz alta <span class="nv">novo</span></span><button class="tg off" aria-label="Ligar leitura em voz alta"></button></div>
+</div>
+<span class="sp"></span>
+<span class="sm mu" style="text-align:center">Estava sem sinal? Ofertas perdidas sem rede não contam no score. <span class="nv">novo</span></span>
+</div></div></div>
+</body>
+</html>

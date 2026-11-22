@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Área · Revisão de cadastros · Jaxegô wireframe v4</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,600&family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap">
+<style>
+body{margin:0}
+.r{font-family:'Inter Tight',system-ui,sans-serif;color:#0F1426;background:#F6F7FB;font-size:14px;line-height:1.4;box-sizing:border-box}
+.r *{box-sizing:border-box}
+.r a{color:inherit}
+.m{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.mu{color:#4A5270}.sm{font-size:12px}.h{font-weight:700;letter-spacing:-.02em}.gr{color:#087A55}
+.bx{background:#fff;border:1px solid #C5CBDA;border-radius:10px}
+.dk{background:#0F1426;color:#F6F7FB}.dk .mu{color:#C5CBDA}
+.row{display:flex;gap:12px;align-items:center}.col{display:flex;flex-direction:column;gap:12px}.sp{flex:1}
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #0F1426;background:#fff;color:#0F1426;font:600 14px 'Inter Tight',system-ui,sans-serif;cursor:pointer;text-decoration:none}
+.bt.p{background:#CC4A08;border-color:#CC4A08;color:#fff}.bt.g{border-color:#C5CBDA}
+.ch{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid #9AA2B8;font-size:12px;background:#fff;color:#0F1426;white-space:nowrap}
+.ch.on{background:#0F1426;color:#fff;border-color:#0F1426}
+.in{min-height:44px;border:1px solid #9AA2B8;border-radius:8px;padding:0 12px;background:#fff;color:#0F1426;font:14px 'Inter Tight',system-ui,sans-serif;width:100%}
+.ph{background:repeating-linear-gradient(135deg,#EDEFF5 0 8px,#F6F7FB 8px 16px);border:1px dashed #9AA2B8;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#4A5270;font-size:12px;text-align:center;padding:8px}
+.nv{font:600 11px 'JetBrains Mono',monospace;color:#A63C08;border:1px solid #CC4A08;border-radius:4px;padding:0 5px;background:#fff;white-space:nowrap}
+.l{font-size:12px;color:#4A5270;font-weight:600}
+.k{font:600 11px 'JetBrains Mono',monospace;border:1px solid #9AA2B8;border-radius:4px;padding:1px 5px;background:#fff;color:#0F1426}
+.big{font:800 32px 'JetBrains Mono',monospace;letter-spacing:-.02em}
+.ln{display:flex}.ln>div{flex:1;border-top:3px solid #C5CBDA;padding:10px 8px 0 0;position:relative;font-size:12px}
+.ln>div:before{content:'';position:absolute;top:-8px;left:0;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid #9AA2B8;box-sizing:border-box}
+.ln>.d{border-top-color:#0F1426}.ln>.d:before{background:#0F1426;border-color:#0F1426}
+.ln>.c:before{border-color:#CC4A08;box-shadow:0 0 0 4px #FFCBA6}
+.lv{display:flex;flex-direction:column}.lv>div{border-left:3px solid #C5CBDA;padding:0 0 16px 16px;position:relative}
+.lv>div:before{content:'';position:absolute;left:-8px;top:0;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid #9AA2B8;box-sizing:border-box}
+.lv>.d{border-left-color:#0F1426}.lv>.d:before{background:#0F1426;border-color:#0F1426}.lv>.c:before{border-color:#CC4A08;box-shadow:0 0 0 4px #FFCBA6}
+.lv>div:last-child{border-left-color:transparent;padding-bottom:0}
+.t{width:100%;border-collapse:collapse;font-size:13px}.t th{text-align:left;font-weight:600;color:#4A5270;padding:8px 12px;border-bottom:1px solid #C5CBDA}.t td{padding:10px 12px;border-bottom:1px solid #E0E4EE}
+.s{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#5F6884}.s.a{background:#2F62E6}.s.c{background:#E08A00}.s.e{background:#087A55}.s.x{background:#D0353B}.s.w{background:#fff;border:2px solid #5F6884}
+.cm{background:#fff;border:1px solid #C5CBDA;border-bottom:2px dashed #9AA2B8;border-radius:6px 6px 0 0;padding:12px 14px}
+.br{position:absolute;height:24px;border-radius:4px;background:#0F1426;color:#fff;font:600 11px 'JetBrains Mono',monospace;padding:4px 6px;white-space:nowrap;overflow:hidden}
+.br.e{background:#087A55}.br.a{background:#2F62E6}.br.c{background:#FFC83D;color:#0F1426}.br.w{background:#fff;color:#0F1426;border:1px dashed #0F1426}
+.pn{position:absolute;transform:translate(-50%,-50%);min-width:28px;height:28px;border-radius:14px;background:#0F1426;color:#fff;font:700 12px 'JetBrains Mono',monospace;display:flex;align-items:center;justify-content:center;border:2px solid #fff;padding:0 7px;white-space:nowrap}
+.pn.o{background:#CC4A08}.pn.g{background:#087A55}
+.mp{position:relative;overflow:hidden;border-radius:10px;border:1px solid #C5CBDA}
+.ri{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;min-height:56px;border-radius:10px;color:#C5CBDA;font-size:11px;text-decoration:none;text-align:center}
+.ri i{width:20px;height:20px;border:2px solid currentColor;border-radius:6px;display:block}
+.ri.on{background:#CC4A08;color:#fff}
+.bar{height:10px;border-radius:5px;background:#E0E4EE;overflow:hidden}.bar>div{height:100%;background:#0F1426}
+.tg{width:52px;height:30px;border-radius:15px;background:#087A55;position:relative;border:0;flex:none}.tg:after{content:'';position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff}
+.tg.off{background:#9AA2B8}.tg.off:after{right:auto;left:3px}
+.sk{background:#E0E4EE;border-radius:6px;height:14px}
+</style>
+</head>
+<body>
+<!-- Wireframe v4 (DEC-007 / 2026-11-21). Dados de exemplo. A etiqueta "novo" marca recurso que o sistema ainda não tem. -->
+<div class="r" style="min-height:100vh;display:flex;flex-wrap:wrap"><nav aria-label="Seções" class="dk" style="flex:0 0 84px;padding:12px 8px;display:flex;flex-direction:column;gap:4px"><div class="h" style="font-size:18px;text-align:center;padding:6px 0 12px">Jx</div><a class="ri" href="Area-Torre.html"><i aria-hidden="true"></i>Torre</a><a class="ri on" href="Area-KYC.html"><i aria-hidden="true"></i>Cadastros</a><a class="ri" href="Area-Zonas.html"><i aria-hidden="true"></i>Zonas</a><a class="ri" href="Area-Pessoas.html"><i aria-hidden="true"></i>Pessoas</a><a class="ri" href="#"><i aria-hidden="true"></i>Entregas</a><a class="ri" href="#"><i aria-hidden="true"></i>Integrações</a><a class="ri" href="#"><i aria-hidden="true"></i>Rastro</a></nav><div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column"><header class="row" style="padding:10px 20px;background:#fff;border-bottom:1px solid #C5CBDA;flex-wrap:wrap"><span class="h">Área Pádua</span><span class="mu sm">Santo Antônio de Pádua</span><span class="sp"></span><button class="bt g" style="min-width:300px;justify-content:space-between;font-weight:400;color:#4A5270">Buscar ou dar um comando <span class="k">Ctrl K</span></button><span class="nv">novo</span><button class="bt g" aria-label="Avisos">Avisos <span class="m">3</span></button></header><main style="padding:20px;display:flex;flex-direction:column;gap:16px;flex:1">
+<div class="row" style="flex-wrap:wrap"><h1 class="h" style="font-size:22px;margin:0">Revisão de cadastros</h1><span class="sp"></span><button class="ch on">Aguardando 5</button><button class="ch">Reenvio pedido 2</button><button class="ch">MEI pendente 1</button><button class="ch">Aprovados</button></div>
+<div style="display:flex;gap:16px;flex-wrap:wrap;flex:1">
+
+<section class="bx" style="flex:1 1 320px;min-width:0;overflow-x:auto;align-self:flex-start" aria-label="Fila">
+<table class="t"><thead><tr><th>Entregador</th><th>Enviado há</th><th>Etapa</th></tr></thead><tbody>
+<tr style="background:#EDEFF5" aria-current="true"><td><span class="h">Rafael Souza</span><br><span class="sm mu">moto</span></td><td class="m">26 h</td><td class="sm">CNH em revisão</td></tr>
+<tr><td><span class="h">Bianca Lima</span><br><span class="sm mu">moto</span></td><td class="m">25 h</td><td class="sm">4 itens novos</td></tr>
+<tr><td><span class="h">Jonas Pires</span><br><span class="sm mu">bicicleta</span></td><td class="m">24 h</td><td class="sm">2 itens novos</td></tr>
+<tr><td><span class="h">Carla Dias</span><br><span class="sm mu">moto</span></td><td class="m">9 h</td><td class="sm">reenvio da selfie</td></tr>
+<tr><td><span class="h">Tiago Reis</span><br><span class="sm mu">carro</span></td><td class="m">2 h</td><td class="sm">4 itens novos</td></tr>
+</tbody></table>
+<div class="row sm mu" style="padding:10px 12px"><span class="k">J</span><span class="k">K</span><span>mudam de cadastro</span><span class="nv">novo</span></div>
+</section>
+
+<section class="bx col" style="flex:2.4 1 620px;padding:16px;min-width:0" aria-label="Revisão">
+<div class="row" style="flex-wrap:wrap"><span class="h" style="font-size:18px">Rafael Souza</span><span class="sm mu">CPF <span class="m">123.***.***-09</span>, moto, enviado há 26 h</span><span class="sp"></span><span class="sm mu">item 2 de 4</span></div>
+<div class="ln"><div class="d"><span class="h">Selfie</span><br><span class="sm mu">aprovada</span></div><div class="c"><span class="h">CNH</span><br><span class="sm" style="color:#A63C08">em revisão</span></div><div><span class="mu">Documento da moto</span></div><div style="flex:.5"><span class="mu">MEI</span></div></div>
+
+<div style="display:flex;gap:16px;flex-wrap:wrap">
+<div class="ph" style="flex:1.2 1 300px;min-height:340px;flex-direction:column;gap:8px"><span>Foto da CNH enviada</span><div class="row"><button class="bt">Ampliar</button><button class="bt">Girar</button></div></div>
+<div class="col" style="flex:1 1 300px;min-width:0">
+<div class="row"><span class="h">Leitura automática do documento</span><span class="nv">novo</span></div>
+<table class="t"><thead><tr><th>Campo</th><th>No cadastro</th><th>Lido na foto</th><th></th></tr></thead><tbody>
+<tr><td>Nome</td><td>Rafael Souza</td><td>Rafael Souza</td><td><span class="s e"></span>confere</td></tr>
+<tr><td>CPF</td><td class="m">123.***.***-09</td><td class="m">123.***.***-09</td><td><span class="s e"></span>confere</td></tr>
+<tr><td>Categoria</td><td>A</td><td>A B</td><td><span class="s e"></span>inclui A</td></tr>
+<tr style="background:#FFF3D6"><td>Validade</td><td class="m">03/2027</td><td class="m">03/2026</td><td><span class="s c"></span>diverge</td></tr>
+</tbody></table>
+<span class="sm mu">A leitura sugere, você decide. Nada é aprovado ou reprovado sozinho.</span>
+<div class="col" style="gap:4px"><label class="l" for="mot">Motivo, se pedir reenvio</label><input id="mot" class="in" value="Validade ilegível na foto. Envie outra com mais luz."></div>
+</div>
+</div>
+
+<div class="row" style="flex-wrap:wrap;border-top:1px solid #E0E4EE;padding-top:14px"><button class="bt">Pedir reenvio <span class="k">R</span></button><button class="bt">Reprovar cadastro</button><span class="sp"></span><button class="bt p">Aprovar CNH <span class="k" style="background:transparent;color:#fff;border-color:#fff">A</span></button></div>
+<span class="sm mu">Depois do 4º item aprovado, o botão vira "Aprovar e ativar entregador".</span>
+</section>
+</div>
+</main></div></div>
+</body>
+</html>

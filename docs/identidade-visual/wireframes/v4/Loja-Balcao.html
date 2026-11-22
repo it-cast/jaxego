@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loja · Balcão · Jaxegô wireframe v4</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,600&family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap">
+<style>
+body{margin:0}
+.r{font-family:'Inter Tight',system-ui,sans-serif;color:#0F1426;background:#F6F7FB;font-size:14px;line-height:1.4;box-sizing:border-box}
+.r *{box-sizing:border-box}
+.r a{color:inherit}
+.m{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.mu{color:#4A5270}.sm{font-size:12px}.h{font-weight:700;letter-spacing:-.02em}.gr{color:#087A55}
+.bx{background:#fff;border:1px solid #C5CBDA;border-radius:10px}
+.dk{background:#0F1426;color:#F6F7FB}.dk .mu{color:#C5CBDA}
+.row{display:flex;gap:12px;align-items:center}.col{display:flex;flex-direction:column;gap:12px}.sp{flex:1}
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #0F1426;background:#fff;color:#0F1426;font:600 14px 'Inter Tight',system-ui,sans-serif;cursor:pointer;text-decoration:none}
+.bt.p{background:#CC4A08;border-color:#CC4A08;color:#fff}.bt.g{border-color:#C5CBDA}
+.ch{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid #9AA2B8;font-size:12px;background:#fff;color:#0F1426;white-space:nowrap}
+.ch.on{background:#0F1426;color:#fff;border-color:#0F1426}
+.in{min-height:44px;border:1px solid #9AA2B8;border-radius:8px;padding:0 12px;background:#fff;color:#0F1426;font:14px 'Inter Tight',system-ui,sans-serif;width:100%}
+.ph{background:repeating-linear-gradient(135deg,#EDEFF5 0 8px,#F6F7FB 8px 16px);border:1px dashed #9AA2B8;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#4A5270;font-size:12px;text-align:center;padding:8px}
+.nv{font:600 11px 'JetBrains Mono',monospace;color:#A63C08;border:1px solid #CC4A08;border-radius:4px;padding:0 5px;background:#fff;white-space:nowrap}
+.l{font-size:12px;color:#4A5270;font-weight:600}
+.k{font:600 11px 'JetBrains Mono',monospace;border:1px solid #9AA2B8;border-radius:4px;padding:1px 5px;background:#fff;color:#0F1426}
+.big{font:800 32px 'JetBrains Mono',monospace;letter-spacing:-.02em}
+.ln{display:flex}.ln>div{flex:1;border-top:3px solid #C5CBDA;padding:10px 8px 0 0;position:relative;font-size:12px}
+.ln>div:before{content:'';position:absolute;top:-8px;left:0;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid #9AA2B8;box-sizing:border-box}
+.ln>.d{border-top-color:#0F1426}.ln>.d:before{background:#0F1426;border-color:#0F1426}
+.ln>.c:before{border-color:#CC4A08;box-shadow:0 0 0 4px #FFCBA6}
+.lv{display:flex;flex-direction:column}.lv>div{border-left:3px solid #C5CBDA;padding:0 0 16px 16px;position:relative}
+.lv>div:before{content:'';position:absolute;left:-8px;top:0;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid #9AA2B8;box-sizing:border-box}
+.lv>.d{border-left-color:#0F1426}.lv>.d:before{background:#0F1426;border-color:#0F1426}.lv>.c:before{border-color:#CC4A08;box-shadow:0 0 0 4px #FFCBA6}
+.lv>div:last-child{border-left-color:transparent;padding-bottom:0}
+.t{width:100%;border-collapse:collapse;font-size:13px}.t th{text-align:left;font-weight:600;color:#4A5270;padding:8px 12px;border-bottom:1px solid #C5CBDA}.t td{padding:10px 12px;border-bottom:1px solid #E0E4EE}
+.s{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#5F6884}.s.a{background:#2F62E6}.s.c{background:#E08A00}.s.e{background:#087A55}.s.x{background:#D0353B}.s.w{background:#fff;border:2px solid #5F6884}
+.cm{background:#fff;border:1px solid #C5CBDA;border-bottom:2px dashed #9AA2B8;border-radius:6px 6px 0 0;padding:12px 14px}
+.br{position:absolute;height:24px;border-radius:4px;background:#0F1426;color:#fff;font:600 11px 'JetBrains Mono',monospace;padding:4px 6px;white-space:nowrap;overflow:hidden}
+.br.e{background:#087A55}.br.a{background:#2F62E6}.br.c{background:#FFC83D;color:#0F1426}.br.w{background:#fff;color:#0F1426;border:1px dashed #0F1426}
+.pn{position:absolute;transform:translate(-50%,-50%);min-width:28px;height:28px;border-radius:14px;background:#0F1426;color:#fff;font:700 12px 'JetBrains Mono',monospace;display:flex;align-items:center;justify-content:center;border:2px solid #fff;padding:0 7px;white-space:nowrap}
+.pn.o{background:#CC4A08}.pn.g{background:#087A55}
+.mp{position:relative;overflow:hidden;border-radius:10px;border:1px solid #C5CBDA}
+.ri{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;min-height:56px;border-radius:10px;color:#C5CBDA;font-size:11px;text-decoration:none;text-align:center}
+.ri i{width:20px;height:20px;border:2px solid currentColor;border-radius:6px;display:block}
+.ri.on{background:#CC4A08;color:#fff}
+.bar{height:10px;border-radius:5px;background:#E0E4EE;overflow:hidden}.bar>div{height:100%;background:#0F1426}
+.tg{width:52px;height:30px;border-radius:15px;background:#087A55;position:relative;border:0;flex:none}.tg:after{content:'';position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff}
+.tg.off{background:#9AA2B8}.tg.off:after{right:auto;left:3px}
+.sk{background:#E0E4EE;border-radius:6px;height:14px}
+</style>
+</head>
+<body>
+<!-- Wireframe v4 (DEC-007 / 2026-11-21). Dados de exemplo. A etiqueta "novo" marca recurso que o sistema ainda não tem. -->
+<div class="r" style="min-height:100vh;display:flex;flex-wrap:wrap"><nav aria-label="Seções" class="dk" style="flex:0 0 84px;padding:12px 8px;display:flex;flex-direction:column;gap:4px"><div class="h" style="font-size:18px;text-align:center;padding:6px 0 12px">Jx</div><a class="ri on" href="Loja-Balcao.html"><i aria-hidden="true"></i>Balcão</a><a class="ri" href="Loja-Chamar.html"><i aria-hidden="true"></i>Chamar</a><a class="ri" href="Loja-Entrega.html"><i aria-hidden="true"></i>Entregas</a><a class="ri" href="#"><i aria-hidden="true"></i>Favoritos</a><a class="ri" href="Loja-Financeiro.html"><i aria-hidden="true"></i>Financeiro</a><a class="ri" href="#"><i aria-hidden="true"></i>Ajustes</a></nav><div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column"><header class="row" style="padding:10px 20px;background:#fff;border-bottom:1px solid #C5CBDA;flex-wrap:wrap"><span class="h">Pizzaria do Zé</span><span class="mu sm">Santo Antônio de Pádua</span><span class="sp"></span><button class="bt g" style="min-width:300px;justify-content:space-between;font-weight:400;color:#4A5270">Buscar ou dar um comando <span class="k">Ctrl K</span></button><span class="nv">novo</span><button class="bt g" aria-label="Avisos">Avisos <span class="m">3</span></button></header><main style="padding:20px;display:flex;flex-direction:column;gap:16px;flex:1">
+<div class="bx row" style="padding:12px;flex-wrap:wrap">
+<label class="l" for="dst">Chamar em uma linha</label><span class="nv">novo</span>
+<input id="dst" class="in" style="flex:1 1 320px" placeholder="Para onde vai? Rua, número, bairro">
+<button class="ch">Cobrar na entrega</button><button class="ch">Pacote P</button>
+<span class="m mu">a partir de R$ 6,00</span>
+<a class="bt p" href="Loja-Chamar.html">Chamar entregador</a>
+</div>
+
+<section class="bx" style="padding:16px" aria-label="Régua do turno">
+<div class="row" style="flex-wrap:wrap"><span class="h" style="font-size:16px">Régua do turno</span><span class="nv">novo</span><span class="mu sm">sexta, das 18h às 23h</span><span class="sp"></span>
+<span class="sm"><span class="s w"></span>agendada</span><span class="sm"><span class="s a"></span>aceita</span><span class="sm"><span class="s c"></span>coletada</span><span class="sm"><span class="s e"></span>entregue</span></div>
+<div style="position:relative;height:150px;margin-top:12px;border-top:1px solid #C5CBDA;background:repeating-linear-gradient(90deg,#E0E4EE 0 1px,transparent 1px 20%)">
+<span class="m sm mu" style="position:absolute;left:4px;top:4px">18h</span><span class="m sm mu" style="position:absolute;left:20.4%;top:4px">19h</span><span class="m sm mu" style="position:absolute;left:40.4%;top:4px">20h</span><span class="m sm mu" style="position:absolute;left:60.4%;top:4px">21h</span><span class="m sm mu" style="position:absolute;left:80.4%;top:4px">22h</span>
+<div class="br e" style="left:6%;width:7%;top:30px">#4812</div>
+<div class="br e" style="left:15%;width:9%;top:60px">#4815</div>
+<div class="br e" style="left:24%;width:6%;top:30px">#4817</div>
+<div class="br e" style="left:31%;width:8%;top:90px">#4819</div>
+<div class="br c" style="left:39%;width:9%;top:30px">#4821 Marcos</div>
+<div class="br a" style="left:43%;width:7%;top:60px">#4823 Dani</div>
+<div class="br" style="left:45%;width:4%;top:90px">#4824</div>
+<div class="br w" style="left:58%;width:8%;top:60px">#4826 20:55</div>
+<div class="br w" style="left:70%;width:8%;top:30px">#4827 21:30</div>
+<div style="position:absolute;left:46%;top:0;bottom:0;border-left:2px solid #CC4A08"></div>
+<span class="m sm" style="position:absolute;left:46.4%;bottom:2px;color:#A63C08;font-weight:700">agora 20:18</span>
+</div>
+</section>
+
+<div style="display:flex;gap:16px;flex-wrap:wrap;flex:1">
+<div class="mp" style="flex:2 1 520px;min-height:380px"><svg aria-hidden="true" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%;background:#E6EAF2"><path d="M-20 400 C150 320 260 440 420 370 S700 270 820 320" fill="none" stroke="#C3D2EC" stroke-width="34"></path><path d="M0 120H800M0 230H800M120 0V500M300 0V500M480 0V500M660 0V500M0 60L800 200M200 500L560 0" stroke="#fff" stroke-width="7" fill="none"></path><path d="M0 175H800M0 290H800M210 0V500M390 0V500M570 0V500" stroke="#fff" stroke-width="3" fill="none"></path></svg>
+<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><polyline points="30,62 48,62 48,40 70,40" fill="none" stroke="#0F1426" stroke-width="4" vector-effect="non-scaling-stroke" stroke-linejoin="round"></polyline></svg>
+<span class="pn" style="left:30%;top:62%">Loja</span>
+<span class="pn o" style="left:48%;top:48%">Marcos</span>
+<span class="pn o" style="left:36%;top:30%">Dani</span>
+<span class="pn g" style="left:70%;top:40%">#4821</span>
+<div class="bx row" style="position:absolute;left:12px;top:12px;padding:8px 12px"><span class="h">2 a caminho</span><span class="mu sm">posição ao vivo</span><span class="nv">novo</span></div>
+<div class="bx row" style="position:absolute;left:12px;bottom:12px;padding:8px 12px"><span class="sm mu">Entregadores online na sua zona</span><span class="m h">11</span></div>
+</div>
+<section class="col" style="flex:1 1 340px;min-width:0" aria-label="Fila de comandas">
+<div class="row"><span class="h" style="font-size:16px">Fila</span><span class="mu sm">3 em andamento</span><span class="sp"></span><a class="sm" href="Loja-Entrega.html">Ver todas</a></div>
+
+<a class="cm col" style="gap:8px;text-decoration:none" href="Loja-Entrega.html">
+<div class="row"><span class="m h">#4821</span><span class="sm"><span class="s c"></span>coletada</span><span class="sp"></span><span class="m h">6 min</span></div>
+<div>Rua Cel. Barbosa, 210, Cidade Nova</div>
+<div class="row sm mu"><span>Marcos, moto</span><span class="sp"></span><span class="m">R$ 7,00</span></div>
+</a>
+
+
+<a class="cm col" style="gap:8px;text-decoration:none" href="Loja-Entrega.html">
+<div class="row"><span class="m h">#4823</span><span class="sm"><span class="s a"></span>aceita</span><span class="sp"></span><span class="m h">12 min</span></div>
+<div>Av. João Jasbick, 88, Centro</div>
+<div class="row sm mu"><span>Dani, moto</span><span class="sp"></span><span class="m">R$ 6,00</span></div>
+</a>
+
+
+<a class="cm col" style="gap:8px;text-decoration:none" href="Loja-Entrega.html">
+<div class="row"><span class="m h">#4824</span><span class="sm"><span class="s "></span>procurando entregador</span><span class="sp"></span><span class="m h">0:42</span></div>
+<div>Rua das Flores, 15, Ferreira</div>
+<div class="row sm mu"><span>2ª rodada de ofertas</span><span class="sp"></span><span class="m">R$ 8,00</span></div>
+</a>
+
+<div class="bx col" style="padding:12px;gap:8px">
+<div class="row"><span class="h">Ponto de virada</span><span class="nv">novo</span></div>
+<div class="sm mu">14 entregas avulsas este mês. Na 20ª, a assinatura de R$ 29,90 sai mais barata que a taxa de R$ 1,50 por entrega.</div>
+<div class="bar"><div style="width:70%"></div></div>
+<a class="sm" href="Loja-Financeiro.html">Comparar avulso e assinatura</a>
+</div>
+</section>
+</div>
+</main></div></div>
+</body>
+</html>

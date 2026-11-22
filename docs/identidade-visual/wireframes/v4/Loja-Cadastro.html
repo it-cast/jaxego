@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loja · Criar conta · Jaxegô wireframe v4</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,600&family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap">
+<style>
+body{margin:0}
+.r{font-family:'Inter Tight',system-ui,sans-serif;color:#0F1426;background:#F6F7FB;font-size:14px;line-height:1.4;box-sizing:border-box}
+.r *{box-sizing:border-box}
+.r a{color:inherit}
+.m{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.mu{color:#4A5270}.sm{font-size:12px}.h{font-weight:700;letter-spacing:-.02em}.gr{color:#087A55}
+.bx{background:#fff;border:1px solid #C5CBDA;border-radius:10px}
+.dk{background:#0F1426;color:#F6F7FB}.dk .mu{color:#C5CBDA}
+.row{display:flex;gap:12px;align-items:center}.col{display:flex;flex-direction:column;gap:12px}.sp{flex:1}
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #0F1426;background:#fff;color:#0F1426;font:600 14px 'Inter Tight',system-ui,sans-serif;cursor:pointer;text-decoration:none}
+.bt.p{background:#CC4A08;border-color:#CC4A08;color:#fff}.bt.g{border-color:#C5CBDA}
+.ch{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid #9AA2B8;font-size:12px;background:#fff;color:#0F1426;white-space:nowrap}
+.ch.on{background:#0F1426;color:#fff;border-color:#0F1426}
+.in{min-height:44px;border:1px solid #9AA2B8;border-radius:8px;padding:0 12px;background:#fff;color:#0F1426;font:14px 'Inter Tight',system-ui,sans-serif;width:100%}
+.ph{background:repeating-linear-gradient(135deg,#EDEFF5 0 8px,#F6F7FB 8px 16px);border:1px dashed #9AA2B8;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#4A5270;font-size:12px;text-align:center;padding:8px}
+.nv{font:600 11px 'JetBrains Mono',monospace;color:#A63C08;border:1px solid #CC4A08;border-radius:4px;padding:0 5px;background:#fff;white-space:nowrap}
+.l{font-size:12px;color:#4A5270;font-weight:600}
+.k{font:600 11px 'JetBrains Mono',monospace;border:1px solid #9AA2B8;border-radius:4px;padding:1px 5px;background:#fff;color:#0F1426}
+.big{font:800 32px 'JetBrains Mono',monospace;letter-spacing:-.02em}
+.ln{display:flex}.ln>div{flex:1;border-top:3px solid #C5CBDA;padding:10px 8px 0 0;position:relative;font-size:12px}
+.ln>div:before{content:'';position:absolute;top:-8px;left:0;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid #9AA2B8;box-sizing:border-box}
+.ln>.d{border-top-color:#0F1426}.ln>.d:before{background:#0F1426;border-color:#0F1426}
+.ln>.c:before{border-color:#CC4A08;box-shadow:0 0 0 4px #FFCBA6}
+.lv{display:flex;flex-direction:column}.lv>div{border-left:3px solid #C5CBDA;padding:0 0 16px 16px;position:relative}
+.lv>div:before{content:'';position:absolute;left:-8px;top:0;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid #9AA2B8;box-sizing:border-box}
+.lv>.d{border-left-color:#0F1426}.lv>.d:before{background:#0F1426;border-color:#0F1426}.lv>.c:before{border-color:#CC4A08;box-shadow:0 0 0 4px #FFCBA6}
+.lv>div:last-child{border-left-color:transparent;padding-bottom:0}
+.t{width:100%;border-collapse:collapse;font-size:13px}.t th{text-align:left;font-weight:600;color:#4A5270;padding:8px 12px;border-bottom:1px solid #C5CBDA}.t td{padding:10px 12px;border-bottom:1px solid #E0E4EE}
+.s{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#5F6884}.s.a{background:#2F62E6}.s.c{background:#E08A00}.s.e{background:#087A55}.s.x{background:#D0353B}.s.w{background:#fff;border:2px solid #5F6884}
+.cm{background:#fff;border:1px solid #C5CBDA;border-bottom:2px dashed #9AA2B8;border-radius:6px 6px 0 0;padding:12px 14px}
+.br{position:absolute;height:24px;border-radius:4px;background:#0F1426;color:#fff;font:600 11px 'JetBrains Mono',monospace;padding:4px 6px;white-space:nowrap;overflow:hidden}
+.br.e{background:#087A55}.br.a{background:#2F62E6}.br.c{background:#FFC83D;color:#0F1426}.br.w{background:#fff;color:#0F1426;border:1px dashed #0F1426}
+.pn{position:absolute;transform:translate(-50%,-50%);min-width:28px;height:28px;border-radius:14px;background:#0F1426;color:#fff;font:700 12px 'JetBrains Mono',monospace;display:flex;align-items:center;justify-content:center;border:2px solid #fff;padding:0 7px;white-space:nowrap}
+.pn.o{background:#CC4A08}.pn.g{background:#087A55}
+.mp{position:relative;overflow:hidden;border-radius:10px;border:1px solid #C5CBDA}
+.ri{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;min-height:56px;border-radius:10px;color:#C5CBDA;font-size:11px;text-decoration:none;text-align:center}
+.ri i{width:20px;height:20px;border:2px solid currentColor;border-radius:6px;display:block}
+.ri.on{background:#CC4A08;color:#fff}
+.bar{height:10px;border-radius:5px;background:#E0E4EE;overflow:hidden}.bar>div{height:100%;background:#0F1426}
+.tg{width:52px;height:30px;border-radius:15px;background:#087A55;position:relative;border:0;flex:none}.tg:after{content:'';position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff}
+.tg.off{background:#9AA2B8}.tg.off:after{right:auto;left:3px}
+.sk{background:#E0E4EE;border-radius:6px;height:14px}
+</style>
+</head>
+<body>
+<!-- Wireframe v4 (DEC-007 / 2026-11-21). Dados de exemplo. A etiqueta "novo" marca recurso que o sistema ainda não tem. -->
+<div class="r" style="min-height:100vh;display:flex;flex-direction:column">
+<header class="row" style="padding:14px 32px;background:#fff;border-bottom:1px solid #C5CBDA"><span class="h" style="font-size:20px">Jaxegô</span><span class="mu">Criar conta da loja</span><span class="sp"></span><span class="sm mu">Rascunho salvo neste navegador, sem a senha</span><a href="Loja-Entrar.html">Já tenho conta</a></header>
+<div style="display:flex;gap:32px;flex-wrap:wrap;padding:32px;max-width:1320px;width:100%;margin:0 auto">
+
+<nav aria-label="Etapas" style="flex:0 1 220px"><div class="lv">
+<div class="d"><span class="h">Documento</span><br><span class="sm mu">CNPJ conferido na Receita</span></div>
+<div class="c"><span class="h">Loja e responsável</span><br><span class="sm" style="color:#A63C08">preenchendo</span></div>
+<div><span class="mu">Endereço de coleta</span></div>
+<div><span class="mu">Seu volume e plano</span></div>
+<div><span class="mu">Senha e aceite</span></div>
+</div></nav>
+
+<form class="col" style="flex:999 1 560px;gap:20px;min-width:0">
+<fieldset class="bx col" style="padding:20px;margin:0"><legend class="h" style="font-size:16px;padding:0 6px">Documento</legend>
+<div class="row" style="flex-wrap:wrap"><button type="button" class="ch on">CNPJ</button><button type="button" class="ch">CPF, sou autônomo</button></div>
+<div class="row" style="flex-wrap:wrap;align-items:flex-end"><div class="col" style="gap:4px;flex:1;min-width:0"><label class="l" for="nc1">CNPJ</label><input id="nc1" class="in m" value="11.222.333/0001-81"></div><span class="ch" style="border-color:#087A55;color:#087A55;min-height:44px"><span class="s e"></span>Ativo na Receita</span></div>
+<div class="row" style="flex-wrap:wrap"><div class="col" style="gap:4px;flex:1;min-width:0"><label class="l" for="c2">Razão social <span class="nv">novo</span></label><input id="c2" class="in" value="Zé Pizzas LTDA"></div><div class="col" style="gap:4px;flex:1;min-width:0"><label class="l" for="c3">Nome que o cliente conhece</label><input id="c3" class="in" value="Pizzaria do Zé"></div></div>
+<span class="sm mu">A razão social vem da Receita e pode ser corrigida. Se a Receita estiver fora do ar, você continua e conferimos depois.</span>
+<div class="col" style="gap:6px"><span class="l">Tipo de loja</span><div class="row" style="flex-wrap:wrap"><button type="button" class="ch on">Restaurante</button><button type="button" class="ch">Farmácia</button><button type="button" class="ch">Mercado</button><button type="button" class="ch">Comércio</button><button type="button" class="ch">Outro</button></div></div>
+</fieldset>
+
+<fieldset class="bx col" style="padding:20px;margin:0"><legend class="h" style="font-size:16px;padding:0 6px">Responsável e contato</legend>
+<div class="row" style="flex-wrap:wrap"><div class="col" style="gap:4px;flex:1;min-width:0"><label class="l" for="c4">Nome do responsável <span class="nv">novo</span></label><input id="c4" class="in" value="José Almeida"></div><div class="col" style="gap:4px;flex:1;min-width:0"><label class="l" for="nc5">Celular</label><input id="nc5" class="in m" value="(22) 9 9999-1234"></div></div>
+<div class="col" style="gap:4px;flex:1;min-width:0"><label class="l" for="c6">E-mail de acesso</label><input id="c6" class="in" value="contato@pizzariadoze.com.br"></div>
+<span class="sm mu">Mandamos um código por SMS para confirmar o celular.</span>
+<label class="row" style="min-height:44px"><input type="checkbox" style="width:20px;height:20px"> <span>Quero receber avisos de entrega por WhatsApp <span class="nv">novo</span></span></label>
+</fieldset>
+
+<fieldset class="bx col" style="padding:20px;margin:0"><legend class="h" style="font-size:16px;padding:0 6px">Endereço de coleta</legend>
+<div style="display:flex;gap:16px;flex-wrap:wrap">
+<div class="col" style="flex:1 1 320px;min-width:0">
+<div class="row"><div class="col" style="gap:4px;flex:1;min-width:0"><label class="l" for="nc7">CEP</label><input id="nc7" class="in m" value="28470-000"></div><div class="col" style="gap:4px;flex:1;min-width:0"><label class="l" for="c8">Estado</label><input id="c8" class="in" value="RJ"></div></div>
+<div class="col" style="gap:4px;flex:1;min-width:0"><label class="l" for="c9">Rua</label><input id="c9" class="in" value="Rua Dr. Ferreira da Luz"></div>
+<div class="row"><div class="col" style="gap:4px;flex:1;min-width:0"><label class="l" for="nc10">Número</label><input id="nc10" class="in m" value="120"></div><div class="col" style="gap:4px;flex:1;min-width:0"><label class="l" for="c11">Bairro</label><input id="c11" class="in" value="Centro"></div></div>
+<div class="col" style="gap:4px;flex:1;min-width:0"><label class="l" for="c12">Recado padrão para quem vem coletar <span class="nv">novo</span></label><input id="c12" class="in" value="Retirar no balcão dos fundos"></div>
+</div>
+<div class="mp" style="flex:1 1 280px;min-height:240px"><svg aria-hidden="true" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%;background:#E6EAF2"><path d="M-20 400 C150 320 260 440 420 370 S700 270 820 320" fill="none" stroke="#C3D2EC" stroke-width="34"></path><path d="M0 120H800M0 230H800M120 0V500M300 0V500M480 0V500M660 0V500M0 60L800 200M200 500L560 0" stroke="#fff" stroke-width="7" fill="none"></path><path d="M0 175H800M0 290H800M210 0V500M390 0V500M570 0V500" stroke="#fff" stroke-width="3" fill="none"></path></svg><span class="pn o" style="left:46%;top:48%">sua loja</span><div class="bx sm" style="position:absolute;left:8px;bottom:8px;padding:6px 10px">Arraste o pino até a porta de coleta</div></div>
+</div>
+<div class="ph" style="justify-content:flex-start;min-height:44px">Se a cidade ainda não tem Jaxegô: "Ainda não chegamos aí. Deixe seu e-mail e avisamos."</div>
+</fieldset>
+
+<fieldset class="bx col" style="padding:20px;margin:0"><legend class="h" style="font-size:16px;padding:0 6px">Seu volume e plano</legend>
+<div class="col" style="gap:6px"><span class="l">Quantas entregas você faz por mês, mais ou menos? <span class="nv">novo</span></span><div class="row" style="flex-wrap:wrap"><button type="button" class="ch">Até 10</button><button type="button" class="ch">10 a 20</button><button type="button" class="ch on">20 a 50</button><button type="button" class="ch">Mais de 50</button></div></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px">
+<label class="bx col" style="padding:16px;gap:4px"><span class="row"><input type="radio" name="pl"> <span class="h">Avulso</span></span><span class="m h" style="font-size:22px">R$ 1,50</span><span class="sm mu">de taxa por entrega. Sem mensalidade.</span></label>
+<label class="bx col" style="padding:16px;gap:4px;border-color:#0F1426"><span class="row"><input type="radio" name="pl" checked> <span class="h">Assinatura</span><span class="ch on">indicado para você</span></span><span class="m h" style="font-size:22px">R$ 29,90</span><span class="sm mu">por mês, taxa zero. Com 35 entregas você economiza R$ 22,60 no mês.</span></label>
+</div>
+<span class="sm mu">Em qualquer plano você paga o frete direto ao entregador, pelo preço que ele definiu. Dá para trocar de plano depois.</span>
+<div class="col" style="gap:6px"><span class="l">Como conheceu o Jaxegô? <span class="nv">novo</span></span><div class="row" style="flex-wrap:wrap"><button type="button" class="ch on">Menu Certo</button><button type="button" class="ch">Indicação</button><button type="button" class="ch">Instagram</button><button type="button" class="ch">WhatsApp</button><button type="button" class="ch">Um entregador</button><button type="button" class="ch">Outro</button></div></div>
+</fieldset>
+
+<fieldset class="bx col" style="padding:20px;margin:0"><legend class="h" style="font-size:16px;padding:0 6px">Senha e aceite</legend>
+<div class="row" style="flex-wrap:wrap"><div class="col" style="gap:4px;flex:1;min-width:200px"><label class="l" for="c13">Senha</label><div class="row"><input id="c13" class="in" type="password" value="senhasenha12"><button type="button" class="bt g">Mostrar</button></div></div><div class="col" style="gap:4px;flex:1;min-width:200px"><label class="l" for="c14">Repita a senha</label><input id="c14" class="in" type="password" value="senhasenha12"></div></div>
+<div class="col" style="gap:4px"><div class="bar"><div style="width:75%;background:#087A55"></div></div><span class="sm mu">Senha boa. Mínimo de 10 caracteres.</span></div>
+<label class="row" style="min-height:44px;align-items:flex-start"><input type="checkbox" style="width:20px;height:20px;margin-top:2px"> <span>Li e aceito os <a href="#">Termos de uso</a> e a <a href="#">Política de privacidade</a>, versão <span class="m">2026-11</span>. <span class="nv">novo</span><br><span class="sm mu">Guardamos a versão e a data do seu aceite.</span></span></label>
+<div class="row" style="flex-wrap:wrap"><span class="sm mu">Tudo é enviado de uma vez só, ao criar a conta.</span><span class="sp"></span><button class="bt p" style="min-height:52px;font-size:16px">Criar conta da loja</button></div>
+</fieldset>
+</form>
+
+<aside class="col" style="flex:1 1 260px;min-width:0;align-self:flex-start">
+<div class="bx col" style="padding:16px"><span class="h">Depois de criar a conta</span>
+<div class="lv"><div class="c"><span class="h">Confirmar o celular</span><br><span class="sm mu">código de 6 dígitos por SMS</span></div><div><span>Assinatura: pagar o primeiro mês</span><br><span class="sm mu">cartão ou Pix. No avulso, pula.</span></div><div><span>Chamar o primeiro entregador</span></div></div></div>
+<div class="bx col" style="padding:16px;gap:6px;border-color:#D0353B" role="alert"><span class="l" style="color:#B3262C">Exemplo de erro</span><span class="h">Este CNPJ está inativo na Receita</span><span class="sm mu">Confira o número ou cadastre com o CPF do responsável.</span></div>
+</aside>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entregador · Corrida ativa · Jaxegô wireframe v4</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,600&family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap">
+<style>
+body{margin:0}
+.r{font-family:'Inter Tight',system-ui,sans-serif;color:#0F1426;background:#F6F7FB;font-size:14px;line-height:1.4;box-sizing:border-box}
+.r *{box-sizing:border-box}
+.r a{color:inherit}
+.m{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.mu{color:#4A5270}.sm{font-size:12px}.h{font-weight:700;letter-spacing:-.02em}.gr{color:#087A55}
+.bx{background:#fff;border:1px solid #C5CBDA;border-radius:10px}
+.dk{background:#0F1426;color:#F6F7FB}.dk .mu{color:#C5CBDA}
+.row{display:flex;gap:12px;align-items:center}.col{display:flex;flex-direction:column;gap:12px}.sp{flex:1}
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #0F1426;background:#fff;color:#0F1426;font:600 14px 'Inter Tight',system-ui,sans-serif;cursor:pointer;text-decoration:none}
+.bt.p{background:#CC4A08;border-color:#CC4A08;color:#fff}.bt.g{border-color:#C5CBDA}
+.ch{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid #9AA2B8;font-size:12px;background:#fff;color:#0F1426;white-space:nowrap}
+.ch.on{background:#0F1426;color:#fff;border-color:#0F1426}
+.in{min-height:44px;border:1px solid #9AA2B8;border-radius:8px;padding:0 12px;background:#fff;color:#0F1426;font:14px 'Inter Tight',system-ui,sans-serif;width:100%}
+.ph{background:repeating-linear-gradient(135deg,#EDEFF5 0 8px,#F6F7FB 8px 16px);border:1px dashed #9AA2B8;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#4A5270;font-size:12px;text-align:center;padding:8px}
+.nv{font:600 11px 'JetBrains Mono',monospace;color:#A63C08;border:1px solid #CC4A08;border-radius:4px;padding:0 5px;background:#fff;white-space:nowrap}
+.l{font-size:12px;color:#4A5270;font-weight:600}
+.k{font:600 11px 'JetBrains Mono',monospace;border:1px solid #9AA2B8;border-radius:4px;padding:1px 5px;background:#fff;color:#0F1426}
+.big{font:800 32px 'JetBrains Mono',monospace;letter-spacing:-.02em}
+.ln{display:flex}.ln>div{flex:1;border-top:3px solid #C5CBDA;padding:10px 8px 0 0;position:relative;font-size:12px}
+.ln>div:before{content:'';position:absolute;top:-8px;left:0;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid #9AA2B8;box-sizing:border-box}
+.ln>.d{border-top-color:#0F1426}.ln>.d:before{background:#0F1426;border-color:#0F1426}
+.ln>.c:before{border-color:#CC4A08;box-shadow:0 0 0 4px #FFCBA6}
+.lv{display:flex;flex-direction:column}.lv>div{border-left:3px solid #C5CBDA;padding:0 0 16px 16px;position:relative}
+.lv>div:before{content:'';position:absolute;left:-8px;top:0;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid #9AA2B8;box-sizing:border-box}
+.lv>.d{border-left-color:#0F1426}.lv>.d:before{background:#0F1426;border-color:#0F1426}.lv>.c:before{border-color:#CC4A08;box-shadow:0 0 0 4px #FFCBA6}
+.lv>div:last-child{border-left-color:transparent;padding-bottom:0}
+.t{width:100%;border-collapse:collapse;font-size:13px}.t th{text-align:left;font-weight:600;color:#4A5270;padding:8px 12px;border-bottom:1px solid #C5CBDA}.t td{padding:10px 12px;border-bottom:1px solid #E0E4EE}
+.s{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#5F6884}.s.a{background:#2F62E6}.s.c{background:#E08A00}.s.e{background:#087A55}.s.x{background:#D0353B}.s.w{background:#fff;border:2px solid #5F6884}
+.cm{background:#fff;border:1px solid #C5CBDA;border-bottom:2px dashed #9AA2B8;border-radius:6px 6px 0 0;padding:12px 14px}
+.br{position:absolute;height:24px;border-radius:4px;background:#0F1426;color:#fff;font:600 11px 'JetBrains Mono',monospace;padding:4px 6px;white-space:nowrap;overflow:hidden}
+.br.e{background:#087A55}.br.a{background:#2F62E6}.br.c{background:#FFC83D;color:#0F1426}.br.w{background:#fff;color:#0F1426;border:1px dashed #0F1426}
+.pn{position:absolute;transform:translate(-50%,-50%);min-width:28px;height:28px;border-radius:14px;background:#0F1426;color:#fff;font:700 12px 'JetBrains Mono',monospace;display:flex;align-items:center;justify-content:center;border:2px solid #fff;padding:0 7px;white-space:nowrap}
+.pn.o{background:#CC4A08}.pn.g{background:#087A55}
+.mp{position:relative;overflow:hidden;border-radius:10px;border:1px solid #C5CBDA}
+.ri{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;min-height:56px;border-radius:10px;color:#C5CBDA;font-size:11px;text-decoration:none;text-align:center}
+.ri i{width:20px;height:20px;border:2px solid currentColor;border-radius:6px;display:block}
+.ri.on{background:#CC4A08;color:#fff}
+.bar{height:10px;border-radius:5px;background:#E0E4EE;overflow:hidden}.bar>div{height:100%;background:#0F1426}
+.tg{width:52px;height:30px;border-radius:15px;background:#087A55;position:relative;border:0;flex:none}.tg:after{content:'';position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff}
+.tg.off{background:#9AA2B8}.tg.off:after{right:auto;left:3px}
+.sk{background:#E0E4EE;border-radius:6px;height:14px}
+</style>
+</head>
+<body>
+<!-- Wireframe v4 (DEC-007 / 2026-11-21). Dados de exemplo. A etiqueta "novo" marca recurso que o sistema ainda não tem. -->
+<div style="min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:24px;background:#C5CBDA"><div class="r" style="width:390px;height:844px;position:relative;overflow:hidden;display:flex;flex-direction:column;border-radius:24px;box-shadow:0 16px 40px rgba(15,20,38,.25)"><div class="mp" style="flex:1;border-radius:0;border:0;min-height:300px"><svg aria-hidden="true" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%;background:#E6EAF2"><path d="M-20 400 C150 320 260 440 420 370 S700 270 820 320" fill="none" stroke="#C3D2EC" stroke-width="34"></path><path d="M0 120H800M0 230H800M120 0V500M300 0V500M480 0V500M660 0V500M0 60L800 200M200 500L560 0" stroke="#fff" stroke-width="7" fill="none"></path><path d="M0 175H800M0 290H800M210 0V500M390 0V500M570 0V500" stroke="#fff" stroke-width="3" fill="none"></path></svg>
+<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><polyline points="50,80 50,58 30,58 30,26 66,26" fill="none" stroke="#0F1426" stroke-width="4" vector-effect="non-scaling-stroke" stroke-linejoin="round"></polyline></svg>
+<span class="pn o" style="left:50%;top:80%">você</span><span class="pn" style="left:30%;top:58%">A</span><span class="pn g" style="left:66%;top:26%">B</span>
+<div class="bx row" style="position:absolute;left:12px;right:12px;top:12px;padding:10px 12px"><span class="col" style="gap:0;flex:1"><span class="sm mu">Corrida <span class="m">#4821</span></span><span class="h" style="font-size:16px">Coletar na Pizzaria do Zé</span></span><span class="m h" style="font-size:20px">2 min</span></div>
+<button class="bt" style="position:absolute;right:12px;bottom:32px;border-color:#D0353B;color:#B3262C" aria-label="Pedir ajuda">Ajuda <span class="nv">novo</span></button>
+</div>
+<div class="col" style="background:#fff;border-top:1px solid #C5CBDA;border-radius:20px 20px 0 0;margin-top:-20px;position:relative;padding:20px 16px 16px;gap:14px">
+<div class="ln"><div class="d"><span class="h">Aceita</span></div><div class="c"><span class="h">Coleta</span></div><div><span class="mu">A caminho</span></div><div style="flex:.5"><span class="mu">Entrega</span></div></div>
+<div class="row"><button class="bt" style="flex:1.4">Navegar no Waze</button><button class="bt" style="flex:1">Ligar</button><button class="bt" style="flex:1">Mensagem</button></div>
+<div class="row sm" style="flex-wrap:wrap"><span class="ch">Pacote P, 1,2 kg</span><span class="ch">Cobrar R$ 54,00</span><span class="mu">Recado: ligar ao chegar</span></div>
+<div class="row" style="background:#CC4A08;border-radius:30px;padding:6px;min-height:60px" role="group" aria-label="Confirmar coleta">
+<button aria-label="Deslize para confirmar a coleta" style="width:48px;height:48px;border-radius:50%;border:0;background:#fff;font:800 18px 'JetBrains Mono',monospace;color:#CC4A08">»</button>
+<span style="color:#fff;font-weight:700;font-size:16px;flex:1;text-align:center">Deslize para confirmar a coleta</span></div>
+<div class="row sm mu"><span class="nv">novo</span><span>Depois desta: <span class="m">#4825</span>, coleta a 2 min do destino.</span></div>
+</div></div></div>
+</body>
+</html>

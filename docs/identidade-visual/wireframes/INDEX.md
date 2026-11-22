@@ -10,6 +10,14 @@
 
 ## Arquivos
 
+### v4/ (31 telas + index.html) — relevância: **alta** (proposta de layout, ainda não implementada)
+- Origem: gerado com Claude em 2026-11-21, a partir do código real (`apps/web`, `apps/app`), da auditoria de frontend e dos tokens v3 (ADR-015). Abra `v4/index.html` para navegar.
+- Modelo: a linha de etapas (7 estados da entrega) como elemento recorrente; mapa como chão; trilho estreito + barra de comando na web; mapa em cima e folha embaixo no app.
+- Superfícies: loja web (6), app do entregador Ionic (18), admin da área (4), plataforma (1), rastreio público (1), padrões (1).
+- A etiqueta "novo" marca recurso que o sistema não tem; vários dependem de backend futuro (MR-8 tempo real, MR-9 despacho). Dados são de exemplo.
+- Relacionado: DEC-007 (campos de cadastro/login, migration 0051) e TD-V4-01. Implementar passa por `/gsd:ui-phase` (UI-SPEC) — estes HTML são referência de layout e hierarquia, não contrato de tokens.
+- `prototipo.html` (raiz desta pasta) continua sendo o protótipo v1, histórico.
+
 <!-- Preencher conforme adicionar. Exemplo abaixo: -->
 
 <!--
@@ -25,4 +33,4 @@
 - Notas: fluxo completo em 4 telas; olhar página 3 para edge case de cartão recusado
 -->
 
-## Última revisão: <FILL data>
+## Última revisão: 2026-11-21
