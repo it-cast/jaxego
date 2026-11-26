@@ -10,6 +10,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { StateBadgeComponent } from '@jaxego/shared/components/state-badge/state-badge.component';
 import { LiveMapComponent } from '@jaxego/shared/components/live-map/live-map.component';
+import { Trail, TrailMapComponent } from '@jaxego/shared/components/trail-map/trail-map.component';
 import {
   packageLabel as fmtPackage,
 } from '@jaxego/shared/util/delivery-format';
@@ -39,6 +40,7 @@ import { faStar, faBan, faCopy, faCheck } from '@fortawesome/free-solid-svg-icon
     FormsModule,
     StateBadgeComponent,
     LiveMapComponent,
+    TrailMapComponent,
     FaIconComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -233,6 +235,16 @@ import { faStar, faBan, faCopy, faCheck } from '@fortawesome/free-solid-svg-icon
                 />
               </div>
             }
+            <!-- Trajeto do entregador (courier_locations, 7 dias) -->
+            @if (trail(); as t) {
+              <div class="jx-detail__card jx-detail__trail" data-teste="entrega-trajeto">
+                <h2 class="jx-detail__card-title">Trajeto do entregador</h2>
+                <jx-trail-map [trail]="t" ariaLabel="Mapa do trajeto do entregador nesta entrega" />
+                <p class="jx-detail__trail-nota">
+                  Posições a cada 1 min durante a entrega{{ ativa(d) ? ', atualizando sozinho' : '' }}. Guardado por {{ t.retention_days }} dias.
+                </p>
+              </div>
+            }
           </section>
 
           <!-- Coluna direita: meta + ações -->
@@ -395,12 +407,14 @@ import { faStar, faBan, faCopy, faCheck } from '@fortawesome/free-solid-svg-icon
         border-radius: var(--jx-radius-sm);
       }
       /* Timeline horizontal */
+      /* "A linha" (layout v4): estados como estações. Cheio = feito, anel tangerina = agora,
+         vazado = falta. Forma + rótulo carregam o estado, não só a cor. */
       .jx-detail__htl {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 0;
         overflow-x: auto;
-        padding: var(--jx-space-3) 0;
+        padding: var(--jx-space-3) 4px;
         scrollbar-width: none;
       }
       .jx-detail__htl::-webkit-scrollbar { display: none; }
@@ -408,34 +422,44 @@ import { faStar, faBan, faCopy, faCheck } from '@fortawesome/free-solid-svg-icon
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 4px;
-        min-width: 72px;
+        gap: var(--jx-space-2);
+        width: 72px;
         color: var(--text-muted);
         font-size: var(--jx-text-xs);
         text-align: center;
         flex-shrink: 0;
       }
+      .jx-detail__htl-dot {
+        box-sizing: border-box;
+        width: 13px;
+        height: 13px;
+        border: 3px solid var(--border-strong);
+        border-radius: var(--jx-radius-full);
+        background: var(--surface-elevated);
+        font-size: 0;
+        line-height: 0;
+        color: transparent;
+      }
       .jx-detail__htl-step--done {
         color: var(--text);
-        .jx-detail__htl-dot { color: var(--success); }
+        .jx-detail__htl-dot { background: var(--text); border-color: var(--text); }
       }
       .jx-detail__htl-step--current {
         color: var(--text);
-        .jx-detail__htl-dot { color: var(--brand); font-size: 1.1em; }
-        .jx-detail__htl-label { font-weight: 600; color: var(--brand); }
+        .jx-detail__htl-dot { border-color: var(--brand); box-shadow: 0 0 0 4px var(--brand-wash-border); }
+        .jx-detail__htl-label { font-weight: var(--jx-weight-bold); }
       }
-      .jx-detail__htl-dot { font-size: 1em; line-height: 1; }
       .jx-detail__htl-label { line-height: 1.2; }
       .jx-detail__htl-line {
         flex: 1;
         min-width: 16px;
-        height: 1px;
+        height: 3px;
         background: var(--border-strong);
         align-self: flex-start;
-        margin-top: 0.5em;
+        margin: 5px -30px 0;
         flex-shrink: 0;
       }
-      .jx-detail__htl-line--done { background: var(--success); }
+      .jx-detail__htl-line--done { background: var(--text); }
       /* Cards */
       .jx-detail__card {
         background: var(--surface-elevated, var(--surface));
@@ -446,6 +470,8 @@ import { faStar, faBan, faCopy, faCheck } from '@fortawesome/free-solid-svg-icon
         flex-direction: column;
         gap: var(--jx-space-3);
       }
+      .jx-detail__trail { --jx-map-height: clamp(260px, 42vh, 420px); }
+      .jx-detail__trail-nota { margin: 0; font-size: var(--jx-text-xs); color: var(--text-muted); }
       .jx-detail__card-title {
         margin: 0;
         font-size: var(--jx-text-sm);
@@ -571,6 +597,7 @@ export class EntregaDetalhePage implements OnInit, OnDestroy {
   protected readonly pixCopied = signal(false);
 
   protected readonly delivery = signal<DeliveryListItem | null>(null);
+  protected readonly trail = signal<Trail | null>(null);
   protected readonly notFound = signal(false);
   protected readonly selectedStars = signal(0);
   protected readonly rated = signal(false);
@@ -584,16 +611,34 @@ export class EntregaDetalhePage implements OnInit, OnDestroy {
 
   private deliveryId = 0;
   private pollHandle: ReturnType<typeof setInterval> | null = null;
+  private trailHandle: ReturnType<typeof setInterval> | null = null;
 
   async ngOnInit(): Promise<void> {
     this.deliveryId = Number(this.route.snapshot.paramMap.get('id') ?? 0);
     await this.load();
     // F4.1: while CRIADA (no courier yet), poll until a courier accepts.
     this.pollHandle = setInterval(() => void this.poll(), 5000);
+    // Trajeto: com entrega em andamento, relê a cada 1 min (mesmo ritmo do envio do app)
+    void this.loadTrail();
+    this.trailHandle = setInterval(() => {
+      const d = this.delivery();
+      if (d && this.ativa(d)) void this.load().then(() => this.loadTrail());
+    }, 60_000);
+  }
+
+  protected ativa(d: DeliveryListItem): boolean {
+    return d.state === 'ACEITA' || d.state === 'COLETADA';
+  }
+
+  private async loadTrail(): Promise<void> {
+    const d = this.delivery();
+    if (!d || !d.courier_id) return;
+    this.trail.set(await this.service.getTrail(d.id));
   }
 
   ngOnDestroy(): void {
     if (this.pollHandle) clearInterval(this.pollHandle);
+    if (this.trailHandle) clearInterval(this.trailHandle);
   }
 
   private async load(): Promise<void> {

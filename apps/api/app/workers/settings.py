@@ -20,6 +20,7 @@ from arq.connections import RedisSettings
 from app.core.config import settings
 from app.db.session import async_session_factory
 from app.notifications.tasks import notify_task
+from app.tracking.trail import purge_courier_locations
 from app.workers.appeals import enforce_appeal_sla
 from app.workers.dispatch import dispatch_offer_task, redispatch_stale_deliveries, send_push_task
 from app.workers.document_expiry import (
@@ -128,8 +129,11 @@ class WorkerSettings:
         cron(reconcile_safe2pay, hour={7}, minute={0}),
         # Phase 12 — purge expired idempotency snapshots hourly (T-05, LGPD/cleanup).
         cron(purge_idempotency_keys, minute={23}),
-        # Phase 12 — sweep due webhook deliveries every minute (drives the 8× backoff).
-        cron(deliver_due_webhooks, minute=set(range(0, 60))),
+        # Phase 12 — sweep due webhook deliveries every 10 s (drives the 8× backoff).
+        # 17/11/2026: era a cada minuto — o integrador (Menu Certo) via aceite/coleta/entrega
+        # até 60 s depois.
+        # Repetição eventual entre varreduras é segura: o receptor deduplica por X-Jaxego-Event-Id.
+        cron(deliver_due_webhooks, second=set(range(0, 60, 10))),
         # Phase 13 — enforce appeal SLA every 5 min (auto-revert past-due undecided).
         cron(enforce_appeal_sla, minute=set(range(0, 60, 5))),
         # Re-dispatch CRIADA deliveries with no active offer every 5 min (fluxos.md E1).
@@ -138,6 +142,8 @@ class WorkerSettings:
         # hard-delete ephemeral (30d) daily at 03:50 UTC. Idempotent, audited (D-01/D-02).
         cron(anonymize_inactive, hour={3}, minute={30}),
         cron(delete_ephemeral, hour={3}, minute={50}),
+        # Rastro do entregador: apaga pontos com mais de rastro_retencao_dias (padrão 7).
+        cron(purge_courier_locations, hour={4}, minute={10}),
         # Phase 15 — close last month's platform-fee invoices on the 1st at 02:00 UTC
         # (REQ-037, idempotent — 1/loja/competência).
         cron(close_platform_invoices, day={1}, hour={2}, minute={0}),

@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from validate_docbr import CNPJ, CPF
 
 from app.auth.schemas import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH
+from app.core.legal import ReferralSource
 
 _CNPJ = CNPJ()
 _CPF = CPF()
@@ -58,6 +59,14 @@ class MerchantSignupBody(BaseModel):
     # GPS coordinates captured in the browser — stored as-is, no server-side geocoding.
     lat: float | None = Field(default=None, ge=-90.0, le=90.0)
     lng: float | None = Field(default=None, ge=-180.0, le=180.0)
+
+    # DEC-007 — campos opcionais do cadastro novo (todos nullable no banco).
+    legal_name: str | None = Field(default=None, min_length=2, max_length=160)
+    contact_name: str | None = Field(default=None, min_length=2, max_length=120)
+    expected_monthly_deliveries: int | None = Field(default=None, ge=0, le=100_000)
+    pickup_instructions: str | None = Field(default=None, max_length=255)
+    whatsapp_opt_in: bool = False
+    referral_source: ReferralSource | None = None
 
     @field_validator("document")
     @classmethod
@@ -133,6 +142,13 @@ class MerchantProfileRead(BaseModel):
     address_neighborhood: str | None = None
     category: str
     email: str
+    # DEC-007
+    legal_name: str | None = None
+    contact_name: str | None = None
+    expected_monthly_deliveries: int | None = None
+    pickup_instructions: str | None = None
+    whatsapp_opt_in: bool = False
+    terms_version: str | None = None
 
 
 class MerchantProfileUpdate(BaseModel):
@@ -142,6 +158,12 @@ class MerchantProfileUpdate(BaseModel):
     address: str | None = Field(default=None, max_length=255)
     address_number: str | None = Field(default=None, max_length=20)
     address_neighborhood: str | None = Field(default=None, max_length=120)
+    # DEC-007
+    legal_name: str | None = Field(default=None, max_length=160)
+    contact_name: str | None = Field(default=None, max_length=120)
+    expected_monthly_deliveries: int | None = Field(default=None, ge=0, le=100_000)
+    pickup_instructions: str | None = Field(default=None, max_length=255)
+    whatsapp_opt_in: bool | None = None
 
 
 class PlanRead(BaseModel):

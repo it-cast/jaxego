@@ -34,12 +34,12 @@ export class PlataformaShellComponent {
   private readonly router = inject(Router);
 
   protected readonly links: ShellNavItem[] = [
-    { path: 'visao-geral', label: 'Visão geral', icon: faGaugeHigh },
+    { path: 'visao-geral', label: 'Visão geral', shortLabel: 'Geral', icon: faGaugeHigh },
     { path: 'areas', label: 'Áreas', icon: faMap },
-    { path: 'pessoas', label: 'Entregadores e lojas', icon: faUsers },
+    { path: 'pessoas', label: 'Entregadores e lojas', shortLabel: 'Pessoas', icon: faUsers },
     { path: 'planos', label: 'Planos', icon: faCreditCard },
-    { path: 'admins', label: 'Admins de área', icon: faUserShield },
-    { path: 'disputas', label: 'Disputas e suspensões', icon: faScaleBalanced },
+    { path: 'admins', label: 'Admins de área', shortLabel: 'Admins', icon: faUserShield },
+    { path: 'disputas', label: 'Disputas e suspensões', shortLabel: 'Disputas', icon: faScaleBalanced },
   ];
 
   protected async logout(): Promise<void> {

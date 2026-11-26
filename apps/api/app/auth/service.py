@@ -260,6 +260,7 @@ async def authenticate(
             account.totp_last_window = window
 
     reset_lockout(account)
+    account.last_login_at = datetime.now(UTC)  # DEC-007 — persiste no commit do router
     actor = build_actor(actor_type, account)
     pair = await issue_token_pair(session, actor)
     logger.info("login_ok", actor_type=actor_type, actor_id=account.id)

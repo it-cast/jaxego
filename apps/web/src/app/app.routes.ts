@@ -26,6 +26,28 @@ export const authRoutes: Routes = [
     loadComponent: () =>
       import('@jaxego/shared/features/auth/login.page').then((m) => m.LoginPage),
   },
+  // Esqueci minha senha — uma por perfil (o admin da plataforma usa TOTP e fica de fora).
+  {
+    path: 'esqueci-senha',
+    data: { profile: 'loja' },
+    title: 'Esqueci minha senha · Jaxegô',
+    loadComponent: () =>
+      import('@jaxego/shared/features/auth/esqueci-senha.page').then((m) => m.EsqueciSenhaPage),
+  },
+  {
+    path: 'equipe/esqueci-senha',
+    data: { profile: 'equipe' },
+    title: 'Esqueci minha senha · Jaxegô',
+    loadComponent: () =>
+      import('@jaxego/shared/features/auth/esqueci-senha.page').then((m) => m.EsqueciSenhaPage),
+  },
+  {
+    path: 'admin/esqueci-senha',
+    data: { profile: 'admin' },
+    title: 'Esqueci minha senha · Jaxegô',
+    loadComponent: () =>
+      import('@jaxego/shared/features/auth/esqueci-senha.page').then((m) => m.EsqueciSenhaPage),
+  },
   {
     path: 'plataforma/entrar',
     data: { profile: 'plataforma' },
@@ -148,6 +170,12 @@ export const adminRoutes: Routes = [
           import('../features/admin/inicio.page').then((m) => m.AdminInicioPage),
       },
       {
+        path: 'entregas',
+        title: 'Entregas · Jaxegô',
+        loadComponent: () =>
+          import('../features/admin/entregas/entregas.page').then((m) => m.AdminEntregasPage),
+      },
+      {
         path: 'config',
         loadComponent: () =>
           import('../features/admin/area-config/area-config.page').then(
@@ -181,6 +209,11 @@ export const adminRoutes: Routes = [
           import('../features/admin/api-keys/api-keys.page').then(
             (m) => m.AdminApiKeysPage
           ),
+      },
+      {
+        path: 'rastro',
+        loadComponent: () =>
+          import('../features/admin/rastro/rastro.page').then((m) => m.AdminRastroPage),
       },
       {
         path: 'disputas',
@@ -271,6 +304,18 @@ export const plataformaRoutes: Routes = [
 /** Public tracking (token-only, no guard). */
 export const publicRoutes: Routes = [
   {
+    path: 'termos',
+    data: { tipo: 'termos' },
+    title: 'Termos de Uso · Jaxegô',
+    loadComponent: () => import('@jaxego/shared/features/legal/legal.page').then((m) => m.LegalPage),
+  },
+  {
+    path: 'privacidade',
+    data: { tipo: 'privacidade' },
+    title: 'Política de Privacidade · Jaxegô',
+    loadComponent: () => import('@jaxego/shared/features/legal/legal.page').then((m) => m.LegalPage),
+  },
+  {
     path: 'r/:token',
     loadComponent: () =>
       import('@jaxego/shared/features/public-tracking/public-tracking.page').then(
@@ -330,9 +375,19 @@ export const notFoundRoute: Routes = [
 
 const redirectToLogin: Routes = [{ path: '', pathMatch: 'full', redirectTo: 'entrar' }];
 
+/** Landing pública na raiz ("/"): apresenta o Jaxegô e leva ao cadastro e ao login. */
+const landingRoute: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    title: 'Jaxegô · Entregador rapidinho na sua cidade',
+    loadComponent: () => import('../features/publico/landing.page').then((m) => m.LandingPage),
+  },
+];
+
 /** Combined web route map — o build `web` guarda-chuva (loja + admin + plataforma). */
 export const routes: Routes = [
-  ...redirectToLogin,
+  ...landingRoute,
   ...authRoutes,
   ...lojaRoutes,
   ...adminRoutes,
@@ -344,7 +399,7 @@ export const routes: Routes = [
 
 /** Per-app route maps (build físico separado por superfície web). */
 export const lojaAppRoutes: Routes = [
-  ...redirectToLogin,
+  ...landingRoute,
   ...authRoutes,
   ...lojaRoutes,
   ...publicRoutes,

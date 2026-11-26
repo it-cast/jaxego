@@ -14,6 +14,12 @@ const authRoutes: Routes = [
     loadComponent: () =>
       import('../features/auth/login.page').then((m) => m.AppLoginPage),
   },
+  {
+    path: 'esqueci-senha',
+    data: { profile: 'entregador' },
+    loadComponent: () =>
+      import('@jaxego/shared/features/auth/esqueci-senha.page').then((m) => m.EsqueciSenhaPage),
+  },
 ];
 
 /** Entregador (mobile) + onboarding público do entregador. */
@@ -124,6 +130,18 @@ const entregadorRoutes: Routes = [
 
 /** Tracking público (token-only) — componente compartilhado. */
 const publicRoutes: Routes = [
+  {
+    path: 'termos',
+    data: { tipo: 'termos' },
+    title: 'Termos de Uso · Jaxegô',
+    loadComponent: () => import('@jaxego/shared/features/legal/legal.page').then((m) => m.LegalPage),
+  },
+  {
+    path: 'privacidade',
+    data: { tipo: 'privacidade' },
+    title: 'Política de Privacidade · Jaxegô',
+    loadComponent: () => import('@jaxego/shared/features/legal/legal.page').then((m) => m.LegalPage),
+  },
   {
     path: 'r/:token',
     loadComponent: () =>

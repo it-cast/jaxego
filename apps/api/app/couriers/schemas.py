@@ -16,6 +16,14 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from validate_docbr import CPF
 
 from app.auth.schemas import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH
+from app.core.legal import ReferralSource
+from app.db.mixins import ensure_aware_utc
+
+
+def _utc_ou_none(v: datetime | None) -> datetime | None:
+    """O MySQL devolve o DATETIME sem fuso; o valor gravado é UTC. Sem o fuso, o app lia
+    "2026-11-18T02:59:00" como hora local e mostrava "Online até 02:59" em vez de 23:59."""
+    return ensure_aware_utc(v) if v is not None else None
 
 _CPF = CPF()
 
@@ -57,6 +65,16 @@ class CourierSignupBody(BaseModel):
     team_id: int = Field(gt=0)
     # LGPD: explicit, non-pre-checked consent is required to submit (TH-09).
     consent: bool
+
+    # DEC-007 — campos opcionais do cadastro novo (todos nullable no banco).
+    vehicle_model: str | None = Field(default=None, max_length=60)
+    vehicle_color: str | None = Field(default=None, max_length=30)
+    emergency_contact_name: str | None = Field(default=None, min_length=2, max_length=120)
+    emergency_contact_phone_e164: str | None = Field(
+        default=None, max_length=20, pattern=r"^\+\d{11,15}$"
+    )
+    whatsapp_opt_in: bool = False
+    referral_source: ReferralSource | None = None
 
     # Personal data for Safe2Pay subaccount creation (collected at signup).
     birth_date: date | None = Field(default=None)
@@ -257,6 +275,17 @@ class CourierLocationBody(BaseModel):
 
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
+    # Precisão do GPS em metros (navigator.geolocation coords.accuracy). App antigo não manda.
+    accuracy: float | None = Field(default=None, ge=0, le=100_000)
+
+
+class CourierLocationResponse(BaseModel):
+    """Próximo intervalo de envio da posição (1 min com entrega ativa, 5 min sem)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    interval_seconds: int
+    recorded: bool
 
 
 class AvailabilityResponse(BaseModel):
@@ -265,6 +294,11 @@ class AvailabilityResponse(BaseModel):
     is_online: bool
     busy: bool
     online_until: datetime | None = None
+
+    @field_validator("online_until", mode="after")
+    @classmethod
+    def _online_until_utc(cls, v: datetime | None) -> datetime | None:
+        return _utc_ou_none(v)
 
 
 def mask_cpf_display(cpf: str) -> str:
@@ -364,3 +398,36 @@ class CourierProfileOut(BaseModel):
     team_id: int
     team_name: str | None = None
     documents: list[CourierDocumentItem]
+    # DEC-007. Telefone do contato de emergência sai mascarado (PII de terceiro).
+    vehicle_model: str | None = None
+    vehicle_color: str | None = None
+    emergency_contact_name: str | None = None
+    emergency_contact_phone_masked: str | None = None
+    whatsapp_opt_in: bool = False
+    daily_goal_cents: int | None = None
+    terms_version: str | None = None
+
+    @field_validator("online_until", mode="after")
+    @classmethod
+    def _online_until_utc(cls, v: datetime | None) -> datetime | None:
+        return _utc_ou_none(v)
+
+
+class CourierProfileExtrasUpdate(BaseModel):
+    """Campos do perfil que o próprio entregador edita (DEC-007).
+
+    Validado à parte do PATCH legado (que recebe `dict`): só as chaves abaixo passam,
+    com limites — nada de mass assignment (A03). `None` explícito limpa o campo.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    vehicle_model: str | None = Field(default=None, max_length=60)
+    vehicle_color: str | None = Field(default=None, max_length=30)
+    emergency_contact_name: str | None = Field(default=None, max_length=120)
+    emergency_contact_phone_e164: str | None = Field(
+        default=None, max_length=20, pattern=r"^\+\d{11,15}$"
+    )
+    whatsapp_opt_in: bool | None = None
+    # R$ 10,00 a R$ 2.000,00 por dia; fora disso é erro de digitação.
+    daily_goal_cents: int | None = Field(default=None, ge=1_000, le=200_000)

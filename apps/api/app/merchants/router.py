@@ -107,6 +107,12 @@ async def get_profile(
         address_neighborhood=merchant.address_neighborhood,
         category=merchant.category,
         email=merchant.email,
+        legal_name=merchant.legal_name,
+        contact_name=merchant.contact_name,
+        expected_monthly_deliveries=merchant.expected_monthly_deliveries,
+        pickup_instructions=merchant.pickup_instructions,
+        whatsapp_opt_in=merchant.whatsapp_opt_in,
+        terms_version=merchant.terms_version,
     )
 
 
@@ -133,6 +139,14 @@ async def update_profile(
         merchant.address_number = body.address_number
     if body.address_neighborhood is not None:
         merchant.address_neighborhood = body.address_neighborhood
+    # DEC-007 — só campos enviados; string vazia limpa o campo.
+    for campo in ("legal_name", "contact_name", "pickup_instructions"):
+        if campo in body.model_fields_set:
+            setattr(merchant, campo, getattr(body, campo) or None)
+    if "expected_monthly_deliveries" in body.model_fields_set:
+        merchant.expected_monthly_deliveries = body.expected_monthly_deliveries
+    if body.whatsapp_opt_in is not None:
+        merchant.whatsapp_opt_in = body.whatsapp_opt_in
     await session.flush()
     await session.commit()
     return MerchantProfileRead(
@@ -143,6 +157,12 @@ async def update_profile(
         address_neighborhood=merchant.address_neighborhood,
         category=merchant.category,
         email=merchant.email,
+        legal_name=merchant.legal_name,
+        contact_name=merchant.contact_name,
+        expected_monthly_deliveries=merchant.expected_monthly_deliveries,
+        pickup_instructions=merchant.pickup_instructions,
+        whatsapp_opt_in=merchant.whatsapp_opt_in,
+        terms_version=merchant.terms_version,
     )
 
 

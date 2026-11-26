@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Padrões · Comando, estados e linha · Jaxegô wireframe v4</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,600&family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap">
+<style>
+body{margin:0}
+.r{font-family:'Inter Tight',system-ui,sans-serif;color:#0F1426;background:#F6F7FB;font-size:14px;line-height:1.4;box-sizing:border-box}
+.r *{box-sizing:border-box}
+.r a{color:inherit}
+.m{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.mu{color:#4A5270}.sm{font-size:12px}.h{font-weight:700;letter-spacing:-.02em}.gr{color:#087A55}
+.bx{background:#fff;border:1px solid #C5CBDA;border-radius:10px}
+.dk{background:#0F1426;color:#F6F7FB}.dk .mu{color:#C5CBDA}
+.row{display:flex;gap:12px;align-items:center}.col{display:flex;flex-direction:column;gap:12px}.sp{flex:1}
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #0F1426;background:#fff;color:#0F1426;font:600 14px 'Inter Tight',system-ui,sans-serif;cursor:pointer;text-decoration:none}
+.bt.p{background:#CC4A08;border-color:#CC4A08;color:#fff}.bt.g{border-color:#C5CBDA}
+.ch{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid #9AA2B8;font-size:12px;background:#fff;color:#0F1426;white-space:nowrap}
+.ch.on{background:#0F1426;color:#fff;border-color:#0F1426}
+.in{min-height:44px;border:1px solid #9AA2B8;border-radius:8px;padding:0 12px;background:#fff;color:#0F1426;font:14px 'Inter Tight',system-ui,sans-serif;width:100%}
+.ph{background:repeating-linear-gradient(135deg,#EDEFF5 0 8px,#F6F7FB 8px 16px);border:1px dashed #9AA2B8;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#4A5270;font-size:12px;text-align:center;padding:8px}
+.nv{font:600 11px 'JetBrains Mono',monospace;color:#A63C08;border:1px solid #CC4A08;border-radius:4px;padding:0 5px;background:#fff;white-space:nowrap}
+.l{font-size:12px;color:#4A5270;font-weight:600}
+.k{font:600 11px 'JetBrains Mono',monospace;border:1px solid #9AA2B8;border-radius:4px;padding:1px 5px;background:#fff;color:#0F1426}
+.big{font:800 32px 'JetBrains Mono',monospace;letter-spacing:-.02em}
+.ln{display:flex}.ln>div{flex:1;border-top:3px solid #C5CBDA;padding:10px 8px 0 0;position:relative;font-size:12px}
+.ln>div:before{content:'';position:absolute;top:-8px;left:0;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid #9AA2B8;box-sizing:border-box}
+.ln>.d{border-top-color:#0F1426}.ln>.d:before{background:#0F1426;border-color:#0F1426}
+.ln>.c:before{border-color:#CC4A08;box-shadow:0 0 0 4px #FFCBA6}
+.lv{display:flex;flex-direction:column}.lv>div{border-left:3px solid #C5CBDA;padding:0 0 16px 16px;position:relative}
+.lv>div:before{content:'';position:absolute;left:-8px;top:0;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid #9AA2B8;box-sizing:border-box}
+.lv>.d{border-left-color:#0F1426}.lv>.d:before{background:#0F1426;border-color:#0F1426}.lv>.c:before{border-color:#CC4A08;box-shadow:0 0 0 4px #FFCBA6}
+.lv>div:last-child{border-left-color:transparent;padding-bottom:0}
+.t{width:100%;border-collapse:collapse;font-size:13px}.t th{text-align:left;font-weight:600;color:#4A5270;padding:8px 12px;border-bottom:1px solid #C5CBDA}.t td{padding:10px 12px;border-bottom:1px solid #E0E4EE}
+.s{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#5F6884}.s.a{background:#2F62E6}.s.c{background:#E08A00}.s.e{background:#087A55}.s.x{background:#D0353B}.s.w{background:#fff;border:2px solid #5F6884}
+.cm{background:#fff;border:1px solid #C5CBDA;border-bottom:2px dashed #9AA2B8;border-radius:6px 6px 0 0;padding:12px 14px}
+.br{position:absolute;height:24px;border-radius:4px;background:#0F1426;color:#fff;font:600 11px 'JetBrains Mono',monospace;padding:4px 6px;white-space:nowrap;overflow:hidden}
+.br.e{background:#087A55}.br.a{background:#2F62E6}.br.c{background:#FFC83D;color:#0F1426}.br.w{background:#fff;color:#0F1426;border:1px dashed #0F1426}
+.pn{position:absolute;transform:translate(-50%,-50%);min-width:28px;height:28px;border-radius:14px;background:#0F1426;color:#fff;font:700 12px 'JetBrains Mono',monospace;display:flex;align-items:center;justify-content:center;border:2px solid #fff;padding:0 7px;white-space:nowrap}
+.pn.o{background:#CC4A08}.pn.g{background:#087A55}
+.mp{position:relative;overflow:hidden;border-radius:10px;border:1px solid #C5CBDA}
+.ri{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;min-height:56px;border-radius:10px;color:#C5CBDA;font-size:11px;text-decoration:none;text-align:center}
+.ri i{width:20px;height:20px;border:2px solid currentColor;border-radius:6px;display:block}
+.ri.on{background:#CC4A08;color:#fff}
+.bar{height:10px;border-radius:5px;background:#E0E4EE;overflow:hidden}.bar>div{height:100%;background:#0F1426}
+.tg{width:52px;height:30px;border-radius:15px;background:#087A55;position:relative;border:0;flex:none}.tg:after{content:'';position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff}
+.tg.off{background:#9AA2B8}.tg.off:after{right:auto;left:3px}
+.sk{background:#E0E4EE;border-radius:6px;height:14px}
+</style>
+</head>
+<body>
+<!-- Wireframe v4 (DEC-007 / 2026-11-21). Dados de exemplo. A etiqueta "novo" marca recurso que o sistema ainda não tem. -->
+<div class="r" style="min-height:100vh;padding:32px;display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;gap:24px;flex-wrap:wrap">
+
+<section class="col" style="flex:1.2 1 480px;min-width:0" aria-label="Barra de comando">
+<div class="row"><h2 class="h" style="font-size:18px;margin:0">Barra de comando</h2><span class="nv">novo</span><span class="sm mu">abre com <span class="k">Ctrl K</span> em qualquer tela da web</span></div>
+<div class="bx col" style="padding:0;gap:0;box-shadow:0 16px 40px rgba(15,20,38,.18)">
+<div class="row" style="padding:14px 16px;border-bottom:1px solid #C5CBDA"><label class="sm mu" for="cmd">Comando</label><input id="cmd" class="in" style="border:0;font-size:16px" value="chamar cidade nova 210"></div>
+<div class="row" style="padding:12px 16px;background:#EDEFF5"><span class="col" style="gap:0;flex:1"><span class="h">Chamar entregador para Rua Cel. Barbosa, 210</span><span class="sm mu">Cidade Nova, frete estimado <span class="m">R$ 7,00</span></span></span><span class="k">Enter</span></div>
+<div class="row" style="padding:12px 16px"><span class="col" style="gap:0;flex:1"><span>Repetir a última entrega para Ana</span><span class="sm mu">ontem, 20:10, Cidade Nova</span></span></div>
+<div class="row" style="padding:12px 16px"><span class="col" style="gap:0;flex:1"><span>Abrir entrega <span class="m">#4821</span></span><span class="sm mu">coletada, a caminho</span></span></div>
+<div class="row" style="padding:12px 16px"><span class="col" style="gap:0;flex:1"><span>Ir para Financeiro</span></span><span class="k">G</span><span class="k">F</span></div>
+<div class="row sm mu" style="padding:10px 16px;border-top:1px solid #C5CBDA"><span class="k">↑</span><span class="k">↓</span><span>escolher</span><span class="k">Esc</span><span>fechar</span><span class="sp"></span><span>Entende endereço, número de entrega, nome de pessoa e nome de tela.</span></div>
+</div>
+</section>
+
+<section class="col" style="flex:1 1 420px;min-width:0" aria-label="Linha da entrega">
+<h2 class="h" style="font-size:18px;margin:0">A linha: os 7 estados de uma entrega</h2>
+<div class="bx" style="padding:24px 16px 16px;overflow-x:auto"><div class="ln" style="min-width:520px">
+<div class="d"><span class="h">Criada</span></div><div class="d"><span class="h">Aceita</span></div><div class="c"><span class="h">Coletada</span></div><div><span class="mu">Entregue</span></div><div style="flex:.6"><span class="mu">Finalizada</span></div></div></div>
+<div class="row sm" style="flex-wrap:wrap"><span class="ch"><span class="s"></span>criada</span><span class="ch"><span class="s a"></span>aceita</span><span class="ch"><span class="s c"></span>coletada</span><span class="ch"><span class="s e"></span>entregue</span><span class="ch"><span class="s e"></span>finalizada</span><span class="ch"><span class="s x"></span>recusada no destino</span><span class="ch"><span class="s w"></span>cancelada</span></div>
+<span class="sm mu">Ponto cheio: etapa concluída. Anel laranja: etapa atual. Ponto vazio: ainda vai acontecer. A mesma linha aparece deitada na web e em pé no celular e no rastreio.</span>
+<div class="bx" style="padding:20px 16px 12px"><div class="ln"><div class="d"><span class="h">Criada</span></div><div class="d"><span class="h">Aceita</span></div><div class="d"><span class="h">Coletada</span></div><div class="c" style="flex:.6"><span class="h" style="color:#B3262C">Recusada no destino</span><br><span class="sm mu">volta para a loja, retorno cobrado</span></div></div></div>
+</section>
+</div>
+
+<section class="col" aria-label="Estados de tela">
+<h2 class="h" style="font-size:18px;margin:0">Estados que toda tela precisa ter</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px">
+<div class="bx col" style="padding:20px;gap:8px;min-height:220px"><span class="l">Vazio</span><span class="h" style="font-size:16px">Nenhuma entrega hoje</span><span class="sm mu">Quando você chamar um entregador, a entrega aparece aqui com a linha de etapas.</span><span class="sp"></span><button class="bt p" style="align-self:flex-start">Chamar entregador</button></div>
+<div class="bx col" style="padding:20px;gap:10px;min-height:220px" aria-busy="true"><span class="l">Carregando</span><div class="sk" style="width:60%"></div><div class="sk" style="width:90%"></div><div class="sk" style="width:75%"></div><div class="sk" style="width:40%;height:44px;margin-top:8px"></div><span class="sp"></span><span class="sm mu">Esqueleto no formato do conteúdo que vem.</span></div>
+<div class="bx col" style="padding:20px;gap:8px;min-height:220px;border-color:#D0353B" role="alert"><span class="l" style="color:#B3262C">Erro</span><span class="h" style="font-size:16px">Não deu para criar a entrega</span><span class="sm mu">O pagamento não foi aprovado. Nada foi cobrado. Tente outro cartão ou mude para pagamento direto ao entregador.</span><span class="sp"></span><div class="row"><button class="bt">Trocar forma de pagamento</button></div></div>
+<div class="bx col" style="padding:20px;gap:8px;min-height:220px;border-style:dashed"><div class="row"><span class="l">Sem sinal</span><span class="nv">novo</span></div><span class="h" style="font-size:16px">Você está sem internet</span><span class="sm mu">A corrida continua. Foto, hora e GPS ficam guardados no aparelho e sobem sozinhos quando a rede voltar.</span><span class="sp"></span><span class="ch"><span class="m">2</span> envios na fila</span></div>
+</div>
+</section>
+
+<section class="col" aria-label="Navegação">
+<h2 class="h" style="font-size:18px;margin:0">Navegação por superfície</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px">
+<div class="bx col" style="padding:16px;gap:6px"><span class="h">Web: trilho estreito e barra de comando</span><span class="sm mu">Trilho de 84 px com no máximo 7 destinos. O resto se alcança pela barra de comando. Sobra largura para mapa e régua.</span></div>
+<div class="bx col" style="padding:16px;gap:6px"><span class="h">Celular: mapa em cima, folha embaixo</span><span class="sm mu">Tudo que se toca fica no terço de baixo, ao alcance do polegar. Alvos de 48 px ou mais. A ação principal é uma só por tela.</span></div>
+<div class="bx col" style="padding:16px;gap:6px"><span class="h">Público: sem login, uma tela só</span><span class="sm mu">Previsão, mapa, código e dois avisos rápidos. Nada além disso.</span></div>
+</div>
+</section>
+</div>
+</body>
+</html>
