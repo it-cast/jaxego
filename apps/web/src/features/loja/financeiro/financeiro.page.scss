@@ -1,0 +1,206 @@
+// Loja · Financeiro e plano (layout v4). Tokens apenas.
+@use '../v4';
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jx-space-4);
+}
+
+.jx-fin__head,
+.jx-fin__row,
+.jx-fin__months {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--jx-space-2);
+}
+
+.jx-fin__head {
+  gap: var(--jx-space-3);
+}
+
+.jx-fin__title {
+  margin: 0;
+  font-size: var(--jx-text-2xl);
+  font-weight: var(--jx-weight-bold);
+  letter-spacing: -0.02em;
+}
+
+.jx-fin__h2 {
+  margin: 0;
+  font-size: var(--jx-text-md);
+  font-weight: var(--jx-weight-bold);
+}
+
+.jx-fin__sp {
+  flex: 1;
+}
+
+.jx-fin__chip {
+  @include v4.chip;
+
+  &--on {
+    @include v4.chip-on;
+  }
+}
+
+.jx-fin__btn {
+  @include v4.btn;
+}
+
+.jx-fin__primary {
+  @include v4.btn-primary;
+  margin-top: auto;
+}
+
+.jx-fin__error {
+  margin: 0;
+  color: var(--error);
+  font-size: var(--jx-text-sm);
+}
+
+.jx-fin__plans {
+  @include v4.panel;
+  display: flex;
+  flex-direction: column;
+  gap: var(--jx-space-3);
+  padding: var(--jx-space-3);
+
+  jx-ponto-virada ::ng-deep .jx-pv {
+    border: 0;
+    padding: var(--jx-space-2);
+  }
+}
+
+.jx-fin__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--jx-space-3);
+}
+
+.jx-fin__card {
+  @include v4.panel;
+  display: flex;
+  flex-direction: column;
+  gap: var(--jx-space-2);
+  padding: var(--jx-space-4);
+}
+
+.jx-fin__tag {
+  @include v4.chip;
+  @include v4.chip-on;
+  min-height: 0;
+  padding: 1px 10px;
+  font-size: var(--jx-text-xs);
+  cursor: default;
+}
+
+.jx-fin__big {
+  @include v4.big-number;
+}
+
+.jx-fin__muted {
+  color: var(--text-muted);
+  font-size: var(--jx-text-sm);
+}
+
+.jx-fin__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--jx-space-4);
+
+  @media (max-width: 960px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.jx-fin__panel {
+  @include v4.panel;
+  display: flex;
+  flex-direction: column;
+  gap: var(--jx-space-3);
+  padding: var(--jx-space-4);
+  min-width: 0;
+}
+
+.jx-fin__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--jx-text-sm);
+
+  th {
+    text-align: left;
+    font-weight: var(--jx-weight-semibold);
+    color: var(--text-muted);
+    padding: var(--jx-space-2) var(--jx-space-3);
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  td {
+    padding: var(--jx-space-3);
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+.jx-fin__mono {
+  @include v4.mono;
+}
+
+.jx-fin__dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--text-subtle);
+
+  &--open {
+    background: var(--state-coletada);
+  }
+  &--overdue {
+    background: var(--error);
+  }
+  &--paid {
+    background: var(--success);
+  }
+}
+
+.jx-fin__link {
+  color: var(--brand);
+  font-weight: var(--jx-weight-semibold);
+  font-size: var(--jx-text-sm);
+}
+
+.jx-fin__bairro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jx-space-1);
+  font-size: var(--jx-text-sm);
+}
+
+.jx-fin__bar {
+  height: 10px;
+  border-radius: var(--jx-radius-full);
+  background: var(--surface-sunken);
+  overflow: hidden;
+
+  > div {
+    height: 100%;
+    background: var(--text);
+  }
+}
+
+.jx-fin__skel {
+  height: 240px;
+  border-radius: var(--jx-radius-lg);
+  background: var(--surface-sunken);
+
+  &--sm {
+    height: 96px;
+  }
+}
+
+.jx-fin__sr {
+  @include v4.sr-only;
+}

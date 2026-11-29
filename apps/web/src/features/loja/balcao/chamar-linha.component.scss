@@ -1,0 +1,42 @@
+@use '../v4';
+
+:host {
+  display: block;
+}
+
+.jx-linha {
+  @include v4.panel;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--jx-space-3);
+  padding: var(--jx-space-3);
+}
+
+.jx-linha__label {
+  @include v4.label;
+}
+
+.jx-linha__input {
+  @include v4.input;
+  flex: 1 1 320px;
+  width: auto;
+}
+
+.jx-linha__chip {
+  @include v4.chip;
+
+  &--on {
+    @include v4.chip-on;
+  }
+}
+
+.jx-linha__price {
+  @include v4.mono;
+  color: var(--text-muted);
+  font-size: var(--jx-text-sm);
+}
+
+.jx-linha__cta {
+  @include v4.btn-primary;
+}

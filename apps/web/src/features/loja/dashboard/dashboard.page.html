@@ -1,46 +1,73 @@
 @if (showInvoiceBanner()) {
-  <!-- Invoice banner SLOT (RN-025 / Phase 11) — hidden in Phase 7. -->
+  <!-- Invoice banner SLOT (RN-025). -->
   <jx-warn-banner message="Sua fatura venceu. Pague para continuar enviando entregas." />
 }
 
-<header class="jx-dash__head">
-  <h1 class="jx-dash__title">Hoje na sua loja. Tudo <em>certinho.</em></h1>
-  <button type="button" class="jx-dash__new" (click)="goNova()">+ Nova entrega</button>
-</header>
+<h1 class="jx-balcao__h1">Balcão</h1>
 
-<section class="jx-dash__stats" aria-label="Indicadores da loja">
-  @for (kpi of kpis(); track kpi.label) {
-    <article class="jx-dash__stat">
-      <b class="jx-dash__stat-value">{{ kpi.value }}</b>
-      <span class="jx-dash__stat-label">{{ kpi.label }}</span>
-    </article>
-  }
-</section>
+<jx-chamar-linha [aPartirDe]="aPartirDe()" />
 
-<section class="jx-dash__incurso" aria-label="Entregas em curso">
-  <h2 class="jx-dash__incurso-title">Em curso agora</h2>
-  <jx-data-table
-    [columns]="columns"
-    [rows]="inProgress()"
-    [state]="tableState()"
-    [hasActions]="true"
-    [trackBy]="trackById"
-    caption="Entregas em curso"
-    emptyTitle="Nenhuma entrega em curso."
-    emptyMessage="Crie uma no botão acima."
-    emptyCtaLabel="Nova entrega"
-    (emptyCta)="goNova()"
-    errorMessage="Não foi possível carregar as entregas em curso."
-    (retry)="load()"
-  >
-    <ng-template #row let-item>
-      <td class="jx-dash__num">{{ shortToken(item) }}</td>
-      <td>{{ item.recipient_name || '—' }}</td>
-      <td><jx-state-badge [state]="item.state" variant="dashboard" /></td>
-      <td>{{ paymentLabel(item) }}</td>
-      <td class="jx-dash__rowaction">
-        <button type="button" (click)="onView(item)">ver</button>
-      </td>
-    </ng-template>
-  </jx-data-table>
-</section>
+<jx-regua-turno [items]="turno()?.items ?? []" [now]="turno()?.now ?? null" />
+
+<div class="jx-balcao__floor">
+  <jx-balcao-map class="jx-balcao__map" [pins]="pins()" ariaLabel="Mapa da loja e das entregas em andamento">
+    <div class="jx-balcao__chip jx-balcao__chip--top">
+      <strong>{{ aCaminho() }} a caminho</strong>
+      <span>{{ temPosicaoAoVivo() ? 'posição ao vivo' : 'destinos no mapa' }}</span>
+    </div>
+    <div class="jx-balcao__chip jx-balcao__chip--bottom">
+      <span>Entregadores online na sua área</span>
+      <strong class="jx-balcao__mono">{{ turno()?.couriers_online ?? '–' }}</strong>
+    </div>
+  </jx-balcao-map>
+
+  <section class="jx-balcao__fila" aria-labelledby="jx-fila-t">
+    <div class="jx-balcao__fila-head">
+      <h2 id="jx-fila-t" class="jx-balcao__h2">Fila</h2>
+      <span class="jx-balcao__muted">{{ comandas().length }} em andamento</span>
+      <span class="jx-balcao__sp"></span>
+      <a class="jx-balcao__link" routerLink="/loja/entregas">Ver todas</a>
+    </div>
+
+    @switch (state()) {
+      @case ('loading') {
+        <div class="jx-balcao__skel" aria-busy="true" aria-label="Carregando a fila"></div>
+        <div class="jx-balcao__skel" aria-hidden="true"></div>
+      }
+      @case ('error') {
+        <p class="jx-balcao__empty" role="alert">
+          Não foi possível carregar a fila agora.
+          <button type="button" class="jx-balcao__retry" (click)="load()">Tentar de novo</button>
+        </p>
+      }
+      @default {
+        @for (c of comandas(); track c.item.id) {
+          <a class="jx-balcao__comanda" [routerLink]="['/loja/entregas', c.item.id]">
+            <div class="jx-balcao__row">
+              <span class="jx-balcao__mono jx-balcao__strong">#{{ c.item.id }}</span>
+              <span class="jx-balcao__state">
+                <span class="jx-balcao__dot jx-balcao__dot--{{ dot(c.item.state) }}" aria-hidden="true"></span>
+                {{ estadoCurto[c.item.state] ?? c.item.state }}
+              </span>
+              <span class="jx-balcao__sp"></span>
+              <span class="jx-balcao__mono jx-balcao__strong">{{ tempo(c) }}</span>
+            </div>
+            <div>{{ endereco(c) }}</div>
+            <div class="jx-balcao__row jx-balcao__muted">
+              <span>{{ rodape(c) }}</span>
+              <span class="jx-balcao__sp"></span>
+              <span class="jx-balcao__mono">{{ preco(c) }}</span>
+            </div>
+          </a>
+        } @empty {
+          <div class="jx-balcao__empty">
+            <p>Nenhuma entrega andando agora.</p>
+            <a class="jx-balcao__cta" routerLink="/loja/chamar">Chamar entregador</a>
+          </div>
+        }
+      }
+    }
+
+    <jx-ponto-virada [resumo]="resumo()" [compact]="true" />
+  </section>
+</div>

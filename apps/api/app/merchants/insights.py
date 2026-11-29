@@ -35,7 +35,7 @@ from app.db.mixins import ensure_aware_utc
 from app.db.session import get_session
 from app.deliveries.dependencies import MerchantScopeDep
 from app.deliveries.models import Delivery
-from app.merchants.models import MerchantSubscription
+from app.merchants.models import Merchant, MerchantSubscription
 from app.neighborhoods.models import Neighborhood
 from app.plans.models import SubscriptionPlan
 
@@ -86,6 +86,8 @@ class TurnoOut(BaseModel):
     items: list[TurnoItem]
     couriers_online: int
     last_delivery: UltimaEntrega | None
+    store_lat: float | None = None
+    store_lng: float | None = None
 
 
 class PlanoCusto(BaseModel):
@@ -309,7 +311,10 @@ async def get_turno(session: SessionDep, scope: MerchantScopeDep) -> TurnoOut:
             created_at=_iso(d.created_at),
         )
 
+    merchant = await session.get(Merchant, scope.merchant_id)
     return TurnoOut(
+        store_lat=merchant.lat if merchant else None,
+        store_lng=merchant.lng if merchant else None,
         day_start=start_utc.isoformat(),
         day_end=end_utc.isoformat(),
         now=now.isoformat(),

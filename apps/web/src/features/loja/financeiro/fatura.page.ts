@@ -1,3 +1,4 @@
+import { ActivatedRoute } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -40,6 +41,7 @@ import { Invoice, InvoiceLine, LojaFinanceiroService } from './financeiro.servic
 })
 export class LojaFaturaPage {
   private readonly service = inject(LojaFinanceiroService);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly pageState = signal<DataTableState>('loading');
   protected readonly invoices = signal<Invoice[]>([]);
@@ -75,8 +77,10 @@ export class LojaFaturaPage {
         this.pageState.set('empty');
         return;
       }
-      // A mais recente vem primeiro (order_by competence desc no backend).
-      const current = invoices[0];
+      // A mais recente vem primeiro (order_by competence desc no backend). Com
+      // ?id= (vindo do Financeiro v4, "Abrir"), abre aquela fatura.
+      const wanted = Number(this.route.snapshot.queryParamMap.get('id'));
+      const current = invoices.find((i) => i.id === wanted) ?? invoices[0];
       this.current.set(current);
       this.pageState.set('ready');
       await this.loadLines(current.id);

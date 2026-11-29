@@ -1,0 +1,147 @@
+// Peças do layout v4 da loja (wireframes v4: .bx, .ch, .bt, .in, .m, .l, .cm).
+// Mixins, não classes globais: cada componente aplica nos próprios seletores.
+// Tokens apenas — zero hex (Gate 2).
+
+@mixin panel {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--jx-radius-lg);
+}
+
+@mixin label {
+  font-size: var(--jx-text-xs);
+  font-weight: var(--jx-weight-semibold);
+  color: var(--text-muted);
+}
+
+@mixin mono {
+  font-family: var(--jx-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@mixin focus {
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+@mixin chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 12px;
+  border-radius: var(--jx-radius-full);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--jx-text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  @include focus;
+
+  &:hover {
+    background: var(--surface-hover);
+  }
+}
+
+@mixin chip-on {
+  background: var(--text);
+  color: var(--surface);
+  border-color: var(--text);
+
+  &:hover {
+    background: var(--text);
+  }
+}
+
+@mixin btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--jx-space-2);
+  min-height: 44px;
+  padding: 0 var(--jx-space-4);
+  border-radius: var(--jx-radius-lg);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--jx-weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  @include focus;
+
+  &:hover:not(:disabled) {
+    background: var(--surface-hover);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+@mixin btn-primary {
+  @include btn;
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-contrast);
+
+  &:hover:not(:disabled) {
+    background: var(--brand-hover);
+  }
+}
+
+@mixin input {
+  min-height: 44px;
+  width: 100%;
+  padding: 0 var(--jx-space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--jx-radius-md);
+  background: var(--surface-elevated);
+  color: var(--text);
+  font: inherit;
+  @include focus;
+}
+
+// Comanda: cartão de entrega com o "picote" embaixo (wireframe .cm).
+@mixin comanda {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jx-space-2);
+  padding: var(--jx-space-3) var(--jx-space-4);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-bottom: 2px dashed var(--border-strong);
+  border-radius: var(--jx-radius-md) var(--jx-radius-md) 0 0;
+  color: var(--text);
+  text-decoration: none;
+  @include focus;
+
+  &:hover {
+    background: var(--surface-hover);
+  }
+}
+
+@mixin big-number {
+  @include mono;
+  font-size: var(--jx-text-3xl);
+  font-weight: var(--jx-weight-extrabold);
+  letter-spacing: -0.02em;
+}
+
+@mixin sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

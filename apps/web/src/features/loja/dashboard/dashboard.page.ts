@@ -1,109 +1,187 @@
-import { ChangeDetectionStrategy, Component, OnInit, effect, inject, signal, untracked } from '@angular/core';
-import { Router } from '@angular/router';
 import {
-  DataTableColumn,
-  DataTableComponent,
-  DataTableState,
-} from '@jaxego/shared/components/data-table/data-table.component';
-import { StateBadgeComponent } from '@jaxego/shared/components/state-badge/state-badge.component';
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { WarnBannerComponent } from '@jaxego/shared/state';
-import { DeliveryService } from '../entregas/delivery.service';
+import { formatCents } from '@jaxego/shared/util/money';
 import { AvisosEntregaService } from '../avisos/avisos-entrega.service';
-import { DeliveryListItem } from '@jaxego/shared/models/delivery.models';
-import { formatBrl } from '@jaxego/shared/util/money';
+import { BalcaoMapComponent, type BalcaoPin } from '../balcao/balcao-map.component';
+import { ChamarLinhaComponent } from '../balcao/chamar-linha.component';
+import {
+  LojaInsightsService,
+  type FinanceiroResumo,
+  type Turno,
+  type TurnoItem,
+} from '../balcao/loja-insights.service';
+import { PontoViradaComponent } from '../balcao/ponto-virada.component';
+import { ReguaTurnoComponent } from '../balcao/regua-turno.component';
+import { DeliveryService } from '../entregas/delivery.service';
+import {
+  EM_ANDAMENTO,
+  ESTADO_CURTO,
+  estadoDot,
+  type DeliveryDetailV4,
+} from '../entregas/delivery-v4.models';
 
-interface Kpi {
-  label: string;
-  value: string;
+interface Comanda {
+  item: TurnoItem;
+  detail: DeliveryDetailV4 | null;
 }
 
+const POLL_MS = 20_000;
+
 /**
- * Tela 11 — store dashboard (UI-SPEC §4.2). KPIs in mono (from the API, nothing
- * hardcoded), an "em curso agora" table (only CRIADA rows reach it in Phase 7),
- * the primary "+ Nova entrega" CTA, and the invoice banner SLOT (hidden — Phase
- * 11). H1 carries one Fraunces-italic word (ui-ux-pro-max). Tokens only — no hex.
+ * Loja · Balcão (layout v4, substitui o painel da tela 11). De cima para baixo:
+ * chamar em uma linha, a régua do turno, o mapa com o que está andando e a fila de
+ * comandas ao lado, com o ponto de virada do plano no fim da fila. Atualiza com os
+ * avisos de entrega (aceite/coleta/entrega) e a cada 20 s. Tokens apenas.
  */
 @Component({
   selector: 'jx-loja-dashboard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, StateBadgeComponent, WarnBannerComponent],
+  imports: [
+    RouterLink,
+    WarnBannerComponent,
+    ChamarLinhaComponent,
+    ReguaTurnoComponent,
+    BalcaoMapComponent,
+    PontoViradaComponent,
+  ],
   templateUrl: './dashboard.page.html',
   styleUrl: './dashboard.page.scss',
 })
 export class LojaDashboardPage implements OnInit {
-  private readonly service = inject(DeliveryService);
-  private readonly router = inject(Router);
+  private readonly insights = inject(LojaInsightsService);
+  private readonly deliveries = inject(DeliveryService);
 
-  protected readonly columns: DataTableColumn[] = [
-    { key: 'num', label: 'Entrega' },
-    { key: 'recipient', label: 'Destinatário' },
-    { key: 'state', label: 'Status' },
-    { key: 'payment', label: 'Pagamento' },
-  ];
-
-  protected readonly inProgress = signal<DeliveryListItem[]>([]);
-  protected readonly tableState = signal<DataTableState>('loading');
-  protected readonly kpis = signal<Kpi[]>([]);
-  /** Invoice banner hook (Phase 11) — kept hidden in Phase 7. */
+  protected readonly turno = signal<Turno | null>(null);
+  protected readonly resumo = signal<FinanceiroResumo | null>(null);
+  protected readonly comandas = signal<Comanda[]>([]);
+  protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
+  /** Invoice banner hook (RN-025) — mantido escondido como antes. */
   protected readonly showInvoiceBanner = signal(false);
 
-  protected readonly trackById = (item: unknown) => (item as DeliveryListItem).id;
+  protected readonly estadoCurto = ESTADO_CURTO;
+  protected readonly dot = estadoDot;
+
+  protected readonly aCaminho = computed(
+    () => this.comandas().filter((c) => c.item.state === 'COLETADA').length,
+  );
+
+  protected readonly temPosicaoAoVivo = computed(() =>
+    this.comandas().some((c) => !!c.detail?.courier_position),
+  );
+
+  protected readonly pins = computed<BalcaoPin[]>(() => {
+    const t = this.turno();
+    const out: BalcaoPin[] = [];
+    if (t?.store_lat != null && t.store_lng != null) {
+      out.push({ lat: t.store_lat, lng: t.store_lng, label: 'Loja', kind: 'store' });
+    }
+    for (const c of this.comandas()) {
+      const d = c.detail;
+      if (!d) continue;
+      const pos = d.courier_position;
+      if (pos && (c.item.state === 'ACEITA' || c.item.state === 'COLETADA')) {
+        out.push({
+          lat: pos.lat,
+          lng: pos.lng,
+          label: c.item.courier_name ?? 'Entregador',
+          kind: 'courier',
+        });
+      }
+      if (d.dropoff_lat != null && d.dropoff_lng != null) {
+        out.push({ lat: d.dropoff_lat, lng: d.dropoff_lng, label: `#${d.id}`, kind: 'destination' });
+      }
+    }
+    return out;
+  });
+
+  /** O frete médio mais baixo do mês, para o "a partir de" da linha de chamada. */
+  protected readonly aPartirDe = computed(() => {
+    const lista = this.resumo()?.frete_por_bairro ?? [];
+    if (!lista.length) return null;
+    return formatCents(Math.min(...lista.map((f) => f.avg_price_cents)));
+  });
 
   constructor() {
-    // Entregador aceitou/coletou/entregou (ou outra mudança): recarrega sem piscar.
     const avisos = inject(AvisosEntregaService);
     let vista = avisos.versao();
     effect(() => {
       const v = avisos.versao();
       if (v === vista) return;
       vista = v;
-      untracked(() => void this.load(true));
+      untracked(() => void this.load());
     });
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') void this.load();
+    }, POLL_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
   ngOnInit(): void {
     void this.load();
+    this.insights.resumo().then(
+      (r) => this.resumo.set(r),
+      () => this.resumo.set(null),
+    );
   }
 
-  protected async load(silencioso = false): Promise<void> {
-    if (!silencioso) this.tableState.set('loading');
+  protected async load(): Promise<void> {
     try {
-      // "Em curso" = non-terminal states; in Phase 7 only CRIADA is produced.
-      const page = await this.service.list({ state: 'CRIADA' });
-      this.inProgress.set(page.items);
-      this.tableState.set(page.items.length === 0 ? 'empty' : 'ready');
-      this.computeKpis(page.items, page.total);
+      const t = await this.insights.turno();
+      this.turno.set(t);
+      const andando = t.items.filter((i) => EM_ANDAMENTO.has(i.state)).slice(-8).reverse();
+      const anteriores = new Map(this.comandas().map((c) => [c.item.id, c.detail]));
+      const detalhes = await Promise.all(
+        andando.map((i) => this.deliveries.get(i.id) as Promise<DeliveryDetailV4 | null>),
+      );
+      this.comandas.set(
+        andando.map((item, k) => ({ item, detail: detalhes[k] ?? anteriores.get(item.id) ?? null })),
+      );
+      this.state.set('ready');
     } catch {
-      this.tableState.set('error');
+      if (!this.turno()) this.state.set('error');
     }
   }
 
-  private computeKpis(items: DeliveryListItem[], total: number): void {
-    const today = new Date().toISOString().slice(0, 10);
-    const todays = items.filter((d) => (d.created_at ?? '').startsWith(today));
-    const freightToday = todays.reduce((sum, d) => sum + (d.price_cents ?? 0), 0);
-    this.kpis.set([
-      { label: 'Entregas em curso', value: String(items.length) },
-      { label: 'Entregas hoje', value: String(todays.length) },
-      { label: 'Fretes hoje', value: formatBrl(freightToday / 100) },
-      { label: 'Entregas no mês', value: String(total) },
-    ]);
+  protected endereco(c: Comanda): string {
+    const d = c.detail;
+    if (!d?.dropoff_address) return c.item.neighborhood_name ?? '';
+    const num = d.dropoff_number ? `, ${d.dropoff_number}` : '';
+    const bairro = d.dropoff_neighborhood_name ?? c.item.neighborhood_name;
+    return `${d.dropoff_address}${num}${bairro ? ', ' + bairro : ''}`;
   }
 
-  protected goNova(): void {
-    void this.router.navigate(['/loja/entregas/nova']);
+  /** Tempo à direita da comanda: previsão de chegada, ou há quanto tempo procura. */
+  protected tempo(c: Comanda): string {
+    const eta = c.detail?.eta_minutes;
+    if (eta != null && (c.item.state === 'COLETADA' || c.item.state === 'ACEITA')) return `${eta} min`;
+    if ((c.item.state === 'CRIADA' || c.item.state === 'SEM_RESPOSTA') && c.item.created_at) {
+      const s = Math.max(0, Math.floor((Date.now() - new Date(c.item.created_at).getTime()) / 1000));
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+    return '';
   }
 
-  protected onView(item: DeliveryListItem): void {
-    void this.router.navigate(['/loja/entregas', item.id]);
+  protected rodape(c: Comanda): string {
+    if (c.item.courier_name) {
+      const v = c.detail?.courier_vehicle_type;
+      return v ? `${c.item.courier_name}, ${v}` : c.item.courier_name;
+    }
+    return c.item.state === 'SEM_RESPOSTA' ? 'ninguém aceitou ainda' : 'ofertas em andamento';
   }
 
-  protected shortToken(item: DeliveryListItem): string {
-    return '#' + item.public_token.slice(0, 6);
-  }
-
-  protected paymentLabel(item: DeliveryListItem): string {
-    return { direct: 'Direto', pix: 'PIX', card: 'Cartão' }[item.payment_method];
+  protected preco(c: Comanda): string {
+    return c.item.price_cents != null ? formatCents(c.item.price_cents) : '';
   }
 }

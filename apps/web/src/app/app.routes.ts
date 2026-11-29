@@ -107,6 +107,13 @@ export const lojaRoutes: Routes = [
           import('../features/loja/dashboard/dashboard.page').then((m) => m.LojaDashboardPage),
       },
       {
+        // Layout v4: "Chamar" tem item próprio no trilho (entregas/nova segue valendo).
+        path: 'chamar',
+        title: 'Chamar entregador · Jaxegô',
+        loadComponent: () =>
+          import('../features/loja/entregas/nova-entrega.page').then((m) => m.NovaEntregaPage),
+      },
+      {
         path: 'entregas/nova',
         loadComponent: () =>
           import('../features/loja/entregas/nova-entrega.page').then((m) => m.NovaEntregaPage),
@@ -127,6 +134,12 @@ export const lojaRoutes: Routes = [
         path: 'favoritos',
         loadComponent: () =>
           import('../features/loja/favoritos/favoritos.page').then((m) => m.FavoritosPage),
+      },
+      {
+        path: 'financeiro',
+        title: 'Financeiro · Jaxegô',
+        loadComponent: () =>
+          import('../features/loja/financeiro/financeiro.page').then((m) => m.LojaFinanceiroPage),
       },
       {
         path: 'faturas',
