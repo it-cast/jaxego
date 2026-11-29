@@ -29,6 +29,17 @@ export type TimerPhase = 'calm' | 'attention' | 'urgent';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FaIconComponent],
   template: `
+    @if (variant === 'big') {
+      <div class="jx-offer-timer-big">
+        <div class="v4-row">
+          <span class="v4-mono jx-offer-timer-big__n">{{ clock() }}</span>
+          <span class="v4-spacer"></span>
+          <span class="v4-sm v4-muted">para responder</span>
+        </div>
+        <div class="v4-bar" aria-hidden="true"><span [style.width.%]="fraction() * 100"></span></div>
+        <span class="jx-sr-only" aria-live="polite">{{ liveLabel() }}</span>
+      </div>
+    } @else {
     <span
       class="jx-offer-timer"
       [class.jx-offer-timer--attention]="phase() === 'attention'"
@@ -45,7 +56,14 @@ export type TimerPhase = 'calm' | 'attention' | 'urgent';
       </span>
       <span class="jx-sr-only" aria-live="polite">{{ liveLabel() }}</span>
     </span>
+    }
   `,
+  styles: [
+    `
+      .jx-offer-timer-big { display: flex; flex-direction: column; gap: var(--jx-space-2); }
+      .jx-offer-timer-big__n { font-size: var(--jx-text-5xl); font-weight: var(--jx-weight-extrabold); line-height: 1; }
+    `,
+  ],
   styleUrl: './offer-timer.component.scss',
 })
 export class OfferTimerComponent implements OnDestroy {
@@ -55,6 +73,14 @@ export class OfferTimerComponent implements OnDestroy {
   private readonly _liveLabel = signal('');
   private intervalId: ReturnType<typeof setInterval> | null = null;
   private lastMilestone = -1;
+
+  /** v4: 'big' = "0:18" grande em mono + barra (wireframe E-Oferta). */
+  @Input() variant: 'ring' | 'big' = 'ring';
+
+  protected readonly clock = computed(() => {
+    const r = this._remaining();
+    return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`;
+  });
 
   /** Total window in seconds (from the server — config da área). */
   @Input() set ttlTotalS(value: number) {

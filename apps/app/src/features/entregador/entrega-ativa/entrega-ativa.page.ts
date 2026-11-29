@@ -6,12 +6,10 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IonContent } from '@ionic/angular/standalone';
 import { AuthService } from '@jaxego/core/auth/auth.service';
-import { FaIconComponent } from '@fortawesome/angular-fontawesome';
-import { faStore, faLocationDot, faBoxOpen, faNoteSticky, faMapLocationDot, faPhone, faCommentDots } from '@fortawesome/free-solid-svg-icons';
-import { ConfirmDialogComponent, PageHeaderComponent, PaymentBadgeComponent, type PaymentMethod } from '@jaxego/shared/components';
+import { ConfirmDialogComponent, type PaymentMethod } from '@jaxego/shared/components';
 import {
   deliveryStateLabel,
   packageLabel as fmtPackage,
@@ -22,9 +20,12 @@ import {
   ErrorStateComponent,
   LoadingSkeletonComponent,
 } from '@jaxego/shared/state';
-import { RouteMapComponent, type LatLng } from '@jaxego/shared/components/route-map/route-map.component';
+import type { LatLng } from '@jaxego/shared/components/route-map/route-map.component';
 import { CourierDelivery, EntregadorService } from '../entregador.service';
 import { currentPosition } from '../geolocation.util';
+import { RuaMapComponent, type RouteStop } from '../v4/rua-map.component';
+import { SlideConfirmComponent } from '../v4/slide-confirm.component';
+import { brl, haversineM, EntregadorV4Service, type HelpResult } from '../v4/v4.service';
 
 /**
  * Entrega ativa (tela 05/tpl-c-active, F-06). The in-progress delivery the
@@ -48,479 +49,181 @@ function sameLatLng(a: LatLng | null, b: LatLng | null): boolean {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     IonContent,
+    RouterLink,
     EmptyStateComponent,
     ErrorStateComponent,
     LoadingSkeletonComponent,
-    PaymentBadgeComponent,
-    FaIconComponent,
-    PageHeaderComponent,
     ConfirmDialogComponent,
-    RouteMapComponent,
+    RuaMapComponent,
+    SlideConfirmComponent,
   ],
   template: `
     <ion-content>
       @if (loading()) {
-        <div class="jx-active" aria-busy="true"><jx-loading-skeleton /></div>
+        <div class="v4-screen" aria-busy="true"><jx-loading-skeleton /></div>
       } @else if (error()) {
-        <jx-error-state
-          message="Não foi possível carregar sua entrega agora."
-          (retry)="reload()"
-        />
+        <jx-error-state message="Não foi possível carregar sua corrida agora." (retry)="reload()" />
       } @else if (!delivery()) {
         <jx-empty-state
           icon="🛵"
-          title="Nenhuma entrega ativa"
+          title="Nenhuma corrida em andamento"
           message="Quando você aceitar uma oferta, ela aparece aqui."
         />
       } @else {
-        <jx-page-header title="Entrega ativa" backLink="/entregador/inicio" />
-        <div class="jx-active">
-          @if (pickupPoint() || dropoffPoint()) {
-            <jx-route-map
-              class="jx-active__map"
-              [from]="pickupPoint()"
-              [to]="dropoffPoint()"
-              [label]="delivery()!.state === 'COLETADA' ? 'A caminho do destino' : 'Indo para a coleta'"
-            />
-          }
-          <section class="jx-active__card">
-            <div class="jx-active__card-row">
-              <fa-icon [icon]="iconStore" class="jx-active__card-icon" aria-hidden="true" />
-              <span class="jx-active__eyebrow">Coleta</span>
+        @let d = delivery()!;
+        <div class="v4-stage">
+          <div class="v4-stage__map jx-ativa__map">
+            <jx-rua-map [stops]="stops()" ariaLabel="Mapa da corrida: você, a coleta e o destino" />
+            <div class="v4-card v4-stage__float jx-ativa__top">
+              <div class="v4-row">
+                <a class="v4-btn v4-btn--ghost v4-btn--square" routerLink="/entregador/inicio" aria-label="Voltar para a Rua">‹</a>
+                <span class="v4-col v4-col--tight v4-grow">
+                  <span class="v4-sm v4-muted">Corrida <span class="v4-mono">#{{ d.id }}</span></span>
+                  <span class="v4-title jx-ativa__headline">{{ headline() }}</span>
+                </span>
+                @if (etaMin() !== null) {
+                  <span class="v4-mono v4-title jx-ativa__eta">{{ etaMin() }} min</span>
+                }
+              </div>
             </div>
-            @if (delivery()!.merchant_trade_name) {
-              <strong class="jx-active__store-name">{{ delivery()!.merchant_trade_name }}</strong>
-            }
-            <p class="jx-active__muted">{{ delivery()!.pickup_address }}</p>
-            @if (delivery()!.pickup_neighborhood) {
-              <p class="jx-active__muted">{{ delivery()!.pickup_neighborhood }}</p>
-            }
-            @if (delivery()!.items_description) {
-              <div class="jx-active__info-line">
-                <fa-icon [icon]="iconBox" class="jx-active__info-icon" aria-hidden="true" />
-                <span>{{ delivery()!.items_description }} (x{{ delivery()!.items_quantity }})</span>
-              </div>
-            }
-            @if (packageLabel()) {
-              <div class="jx-active__info-line">
-                <fa-icon [icon]="iconBox" class="jx-active__info-icon" aria-hidden="true" />
-                <span>{{ packageLabel() }}</span>
-              </div>
-            }
-            @if (delivery()!.notes) {
-              <div class="jx-active__info-line jx-active__info-line--notes">
-                <fa-icon [icon]="iconNotes" class="jx-active__info-icon" aria-hidden="true" />
-                <span>{{ delivery()!.notes }}</span>
-              </div>
-            }
-          </section>
+            <button type="button" class="v4-btn v4-btn--danger v4-stage__float jx-ativa__help" aria-label="Pedir ajuda" (click)="openHelp()">
+              Ajuda
+            </button>
+          </div>
 
-          <section class="jx-active__card jx-active__card--dest">
-            <div class="jx-active__card-row">
-              <fa-icon [icon]="iconLocation" class="jx-active__card-icon jx-active__card-icon--dest" aria-hidden="true" />
-              <span class="jx-active__eyebrow">Entrega</span>
+          <div class="v4-sheet">
+            <ol class="v4-line" aria-label="Etapas da corrida">
+              <li class="is-done">Aceita</li>
+              <li [class.is-now]="d.state === 'ACEITA'" [class.is-done]="d.state !== 'ACEITA'">Coleta</li>
+              <li [class.is-now]="d.state === 'COLETADA'">A caminho</li>
+              <li>Entrega</li>
+            </ol>
+
+            <div class="v4-col v4-col--tight">
+              @if (d.state === 'ACEITA') {
+                <span class="v4-title">A&nbsp; {{ d.merchant_trade_name ?? 'Coleta' }}</span>
+                <span class="v4-sm v4-muted">{{ d.pickup_address }}@if (d.pickup_neighborhood) {, {{ d.pickup_neighborhood }}}</span>
+                <span class="v4-sm v4-muted">Destino: {{ d.dropoff_neighborhood_name ?? 'bairro do cliente' }}. O endereço completo aparece depois da coleta.</span>
+              } @else {
+                <span class="v4-title">B&nbsp; {{ d.recipient_name ?? 'Cliente' }}</span>
+                <span class="v4-sm">
+                  {{ d.dropoff_address }}@if (d.dropoff_number) {, {{ d.dropoff_number }}}@if (d.dropoff_neighborhood_name) {, {{ d.dropoff_neighborhood_name }}}
+                </span>
+                @if (d.dropoff_complement) {<span class="v4-sm v4-muted">{{ d.dropoff_complement }}</span>}
+                @if (d.dropoff_reference) {<span class="v4-sm v4-muted">Referência: {{ d.dropoff_reference }}</span>}
+              }
             </div>
-            @if (delivery()!.dropoff_address) {
-              @if (delivery()!.recipient_name) {
-                <strong class="jx-active__store-name">{{ delivery()!.recipient_name }}</strong>
-              }
-              @if (delivery()!.recipient_phone) {
-                <button type="button" class="jx-active__phone-btn" (click)="showPhoneModal.set(true)">
-                  <fa-icon [icon]="iconPhone" aria-hidden="true" />
-                  {{ fmtPhone(delivery()!.recipient_phone) }}
-                </button>
-              }
-              <p class="jx-active__muted">
-                {{ delivery()!.dropoff_address }}@if (delivery()!.dropoff_number) {, {{ delivery()!.dropoff_number }}}@if (delivery()!.dropoff_neighborhood_name) {, {{ delivery()!.dropoff_neighborhood_name }}}
-              </p>
-              @if (delivery()!.dropoff_complement) {
-                <p class="jx-active__muted">{{ delivery()!.dropoff_complement }}</p>
-              }
-              @if (delivery()!.dropoff_reference) {
-                <p class="jx-active__muted jx-active__reference">{{ delivery()!.dropoff_reference }}</p>
-              }
-            } @else {
-              <strong>Bairro de destino</strong>
-              <p class="jx-active__muted">Endereco exato liberado apos a coleta.</p>
-            }
-          </section>
 
-          @if (productImageUrl()) {
-            <section class="jx-active__card">
-              <span class="jx-active__eyebrow">FOTO DO PRODUTO</span>
-              <button type="button" class="jx-active__product-thumb" (click)="showLightbox.set(true)">
-                <img [src]="productImageUrl()" alt="Produto" class="jx-active__product-img" />
+            <div class="v4-row">
+              <a class="v4-btn jx-ativa__nav" [href]="wazeUrl()" target="_blank" rel="noopener">Navegar no Waze</a>
+              @if (d.recipient_phone) {
+                <button type="button" class="v4-btn v4-btn--flex" (click)="callPhone()">Ligar</button>
+                <button type="button" class="v4-btn v4-btn--flex" (click)="openWhatsApp()">Mensagem</button>
+              } @else {
+                <a class="v4-btn v4-btn--flex" [href]="mapsUrl()" target="_blank" rel="noopener">Google Maps</a>
+              }
+            </div>
+
+            <div class="v4-row v4-row--wrap v4-sm">
+              @if (packageLabel()) {<span class="v4-chip">{{ packageLabel() }}</span>}
+              @if (d.items_description) {<span class="v4-chip">{{ d.items_description }} (x{{ d.items_quantity }})</span>}
+              @if (receiptLabel()) {<span class="v4-chip" [class.v4-chip--warn]="d.receipt_method === 'dinheiro'">{{ receiptLabel() }}</span>}
+              @if (d.price_cents) {<span class="v4-chip">Seu frete {{ brl(d.price_cents) }}</span>}
+              @if (d.notes) {<span class="v4-muted">Recado: {{ d.notes }}</span>}
+            </div>
+
+            @if (productImageUrl()) {
+              <button type="button" class="jx-ativa__thumb" (click)="showLightbox.set(true)" aria-label="Ver foto do produto">
+                <img [src]="productImageUrl()" alt="Foto do produto" />
               </button>
-            </section>
-          }
+            }
 
-          @if (showLightbox() && productImageUrl()) {
-            <div class="jx-active__lightbox" (click)="showLightbox.set(false)">
-              <button type="button" class="jx-active__lightbox-close">✕</button>
-              <img [src]="productImageUrl()" alt="Produto" (click)="$event.stopPropagation()" />
-            </div>
-          }
+            @if (d.state === 'ACEITA') {
+              <jx-slide-confirm label="Deslize para confirmar a coleta" [busy]="acting()" (confirmed)="collect()" />
+              <button type="button" class="v4-btn v4-btn--ghost" (click)="askCancelAcceptance()">Desistir da corrida</button>
+            } @else if (d.state === 'COLETADA') {
+              <jx-slide-confirm label="Deslize ao chegar no destino" [busy]="acting()" (confirmed)="advance()" />
+              <button type="button" class="v4-btn v4-btn--ghost" (click)="askRefusal()">Cliente ausente ou recusou</button>
+            }
 
-          @if (delivery()!.receipt_method) {
-            <div class="jx-active__payment-info">
-              <p class="jx-active__receipt-line">
-                Forma de recebimento do cliente: <strong>{{ receiptLabel() }}</strong>
-              </p>
-            </div>
-          }
+            @if (actionError(); as err) {
+              <p class="v4-err" role="alert">{{ err }}</p>
+            }
 
-          @if (delivery()!.state === 'ACEITA') {
-            <a class="jx-active__route-btn" [href]="pickupMapsUrl()" target="_blank">
-              <fa-icon [icon]="iconMap" aria-hidden="true" />
-              Ver rota ate a coleta
-            </a>
-          }
-
-          @if (delivery()!.state === 'COLETADA' && delivery()!.dropoff_address) {
-            <a class="jx-active__route-btn" [href]="routeMapsUrl()" target="_blank">
-              <fa-icon [icon]="iconMap" aria-hidden="true" />
-              Ver rota ate a entrega
-            </a>
-          }
-
-          @if (delivery()!.state === 'ACEITA') {
-            <button type="button" class="jx-active__primary" (click)="askCollect()">
-              Já coletei
-            </button>
-            <button type="button" class="jx-active__secondary" (click)="askCancelAcceptance()">
-              Cancelar entrega
-            </button>
-          } @else if (delivery()!.state === 'COLETADA') {
-            <button type="button" class="jx-active__primary" (click)="askAdvance()">
-              Cheguei no destino
-            </button>
-            <button type="button" class="jx-active__secondary" (click)="askRefusal()">
-              Destinatario ausente / recusou
-            </button>
-          }
-
-          @if (actionError(); as err) {
-            <p class="jx-active__action-error" role="alert">{{ err }}</p>
-          }
-
-          @if (showPhoneModal()) {
-            <div class="jx-active__overlay" (click)="showPhoneModal.set(false)">
-              <div class="jx-active__modal" (click)="$event.stopPropagation()">
-                <h2 class="jx-active__modal-title">Contato</h2>
-                <button type="button" class="jx-active__modal-opt" (click)="callPhone()">
-                  <fa-icon [icon]="iconPhone" class="jx-active__modal-fa" aria-hidden="true" />
-                  <span class="jx-active__modal-label">Ligação</span>
-                  <span class="jx-active__modal-desc">Abrir discador do celular</span>
-                </button>
-                <button type="button" class="jx-active__modal-opt jx-active__modal-opt--whatsapp" (click)="openWhatsApp()">
-                  <fa-icon [icon]="iconWhatsApp" class="jx-active__modal-fa jx-active__modal-fa--whatsapp" aria-hidden="true" />
-                  <span class="jx-active__modal-label">WhatsApp</span>
-                  <span class="jx-active__modal-desc">Abrir conversa no WhatsApp</span>
-                </button>
-                <button type="button" class="jx-active__modal-cancel" (click)="showPhoneModal.set(false)">
-                  Cancelar
-                </button>
-              </div>
-            </div>
-          }
-
-          @if (confirmDialog(); as cd) {
-            <jx-confirm-dialog
-              [title]="cd.title"
-              [message]="cd.message"
-              [confirmLabel]="cd.confirmLabel"
-              (confirm)="confirmPending()"
-              (cancel)="confirmDialog.set(null)"
-            />
-          }
+            @if (next(); as n) {
+              <button type="button" class="v4-row v4-sm v4-muted jx-ativa__next" (click)="goTo(n.id)">
+                <span>Depois desta: <span class="v4-mono">#{{ n.id }}</span>, {{ n.merchant_trade_name ?? 'coleta' }}@if (n.dropoff_neighborhood_name) { para {{ n.dropoff_neighborhood_name }}}.</span>
+              </button>
+            }
+          </div>
         </div>
+
+        @if (showLightbox() && productImageUrl()) {
+          <div class="jx-ativa__lightbox" role="presentation" (click)="$event.target === $event.currentTarget && showLightbox.set(false)" (keyup.escape)="showLightbox.set(false)">
+            <button type="button" class="jx-ativa__lightbox-close" aria-label="Fechar foto">✕</button>
+            <img [src]="productImageUrl()" alt="Foto do produto" />
+          </div>
+        }
+
+        @if (helpOpen()) {
+          <div class="jx-ativa__overlay" role="presentation" (click)="$event.target === $event.currentTarget && helpOpen.set(false)" (keyup.escape)="helpOpen.set(false)">
+            <div class="v4-sheet jx-ativa__modal" role="dialog" aria-modal="true" aria-labelledby="jx-help-title">
+              <h2 class="v4-h1" id="jx-help-title">Precisa de ajuda?</h2>
+              @if (helpSent()) {
+                <span class="v4-sm v4-muted" role="status">Registramos o pedido de ajuda com sua localização. A equipe da cidade vê no painel.</span>
+              }
+              <a class="v4-btn v4-btn--danger v4-btn--xl" href="tel:190">Ligar 190 (Polícia)</a>
+              <a class="v4-btn v4-btn--xl" href="tel:192">Ligar 192 (SAMU)</a>
+              @if (help()?.contact_phone_e164; as phone) {
+                <a class="v4-btn v4-btn--xl" [href]="'tel:' + phone">Ligar para {{ help()?.contact_name ?? 'contato de emergência' }}</a>
+                <a class="v4-btn v4-btn--xl" [href]="helpWhatsApp(phone)" target="_blank" rel="noopener">
+                  Mandar minha localização para {{ help()?.contact_name ?? 'o contato' }}
+                </a>
+              } @else if (helpSent()) {
+                <span class="v4-sm v4-muted">Você não tem contato de emergência. Cadastre em Perfil, Documentos e conta.</span>
+              }
+              <button type="button" class="v4-btn v4-btn--ghost" (click)="helpOpen.set(false)">Fechar</button>
+            </div>
+          </div>
+        }
+
+        @if (confirmDialog(); as cd) {
+          <jx-confirm-dialog
+            [title]="cd.title"
+            [message]="cd.message"
+            [confirmLabel]="cd.confirmLabel"
+            (confirm)="confirmPending()"
+            (cancel)="confirmDialog.set(null)"
+          />
+        }
       }
     </ion-content>
   `,
   styles: [
     `
-      .jx-active__map {
-        --jx-map-height: clamp(200px, 30vh, 280px);
+      .jx-ativa__map { min-height: 40vh; }
+      .jx-ativa__top { top: var(--jx-space-3); left: var(--jx-space-3); right: var(--jx-space-3); padding: var(--jx-space-3); }
+      .jx-ativa__headline { font-size: var(--jx-text-md); }
+      .jx-ativa__eta { font-size: var(--jx-text-xl); }
+      .jx-ativa__help { right: var(--jx-space-3); bottom: 32px; background: var(--surface-elevated); }
+      .jx-ativa__nav { flex: 1.4; }
+      .jx-ativa__thumb { border: 0; background: transparent; padding: 0; cursor: pointer; }
+      .jx-ativa__thumb img { width: 100%; max-height: 160px; object-fit: cover; border-radius: var(--jx-radius-md); }
+      .jx-ativa__next { background: transparent; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; }
+      .jx-ativa__lightbox {
+        position: fixed; inset: 0; z-index: 3000; background: var(--surface-overlay);
+        display: flex; align-items: center; justify-content: center;
       }
-      .jx-active {
-        padding: var(--jx-space-4);
-        display: flex;
-        flex-direction: column;
-        gap: var(--jx-space-3);
+      .jx-ativa__lightbox img { max-width: 95vw; max-height: 90vh; object-fit: contain; }
+      .jx-ativa__lightbox-close {
+        position: absolute; top: 16px; right: 16px; width: 44px; height: 44px; border: 0; border-radius: 50%;
+        background: var(--surface-elevated); color: var(--text); font-size: 20px; cursor: pointer;
       }
-      .jx-active__skeleton {
-        padding: var(--jx-space-6);
-        text-align: center;
-        color: var(--jx-color-neutral-500);
+      .jx-ativa__overlay {
+        position: fixed; inset: 0; z-index: 2500; background: var(--surface-overlay);
+        display: flex; align-items: flex-end; justify-content: center;
       }
-      .jx-active__head {
-        display: flex;
-        flex-direction: column;
-        gap: var(--jx-space-1);
-      }
-      .jx-active__staterow {
-        display: flex;
-        align-items: center;
-        gap: var(--jx-space-2);
-      }
-      .jx-active__state {
-        font-family: var(--jx-font-mono);
-        font-size: var(--jx-text-xs);
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: var(--jx-color-brand-600);
-        font-weight: 700;
-      }
-      .jx-active__step {
-        font-size: var(--jx-text-sm);
-        color: var(--jx-color-neutral-600);
-      }
-      .jx-active__card {
-        background: var(--jx-color-surface);
-        border: 1px solid var(--jx-color-neutral-200);
-        border-radius: var(--jx-radius-lg);
-        padding: var(--jx-space-4);
-        display: flex;
-        flex-direction: column;
-        gap: var(--jx-space-1);
-      }
-      .jx-active__product-thumb { border: 0; background: transparent; padding: 0; cursor: pointer; width: 100%; }
-      .jx-active__product-img { width: 100%; max-height: 200px; object-fit: cover; border-radius: var(--jx-radius-md); }
-      .jx-active__lightbox { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,0.9); display: flex; align-items: center; justify-content: center; cursor: pointer; }
-      .jx-active__lightbox img { max-width: 95vw; max-height: 90vh; object-fit: contain; cursor: default; }
-      .jx-active__lightbox-close { position: absolute; top: 16px; right: 16px; width: 40px; height: 40px; background: rgba(255,255,255,0.2); border: 0; border-radius: 50%; color: var(--on-media); font-size: 20px; cursor: pointer; display: grid; place-items: center; }
-      .jx-active__card + .jx-active__card {
-        margin-top: 2em;
-      }
-      .jx-active__card--dest {
-        border-color: var(--jx-color-brand-100);
-        background: var(--jx-color-brand-50);
-      }
-      .jx-active__eyebrow {
-        font-family: var(--jx-font-mono);
-        font-size: var(--jx-text-xs);
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: var(--jx-color-neutral-500);
-      }
-      .jx-active__muted {
-        margin: 0;
-        font-size: var(--jx-text-sm);
-        color: var(--jx-color-neutral-500);
-      }
-      .jx-active__reference {
-        font-style: italic;
-      }
-      .jx-active__notes {
-        margin: 0;
-        font-size: var(--jx-text-sm);
-        color: var(--jx-color-brand-600);
-        font-weight: 600;
-        font-style: italic;
-      }
-      .jx-active__tl {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        display: flex;
-        flex-direction: column;
-        gap: var(--jx-space-1);
-      }
-      .jx-active__tl li {
-        font-size: var(--jx-text-sm);
-        color: var(--jx-color-neutral-500);
-        padding-left: var(--jx-space-3);
-        position: relative;
-      }
-      .jx-active__tl li::before {
-        content: '○';
-        position: absolute;
-        left: 0;
-      }
-      .jx-active__tl--done {
-        color: var(--jx-color-neutral-800);
-      }
-      .jx-active__tl--done::before {
-        content: '●';
-        color: var(--jx-color-semantic-success);
-      }
-      .jx-active__tl--cur {
-        color: var(--jx-color-neutral-900);
-        font-weight: 700;
-      }
-      .jx-active__tl--cur::before {
-        content: '●';
-        color: var(--jx-color-brand-500);
-      }
-      .jx-active__primary,
-      .jx-active__secondary {
-        border: 0;
-        border-radius: var(--jx-radius-md);
-        padding: var(--jx-space-3);
-        font-size: var(--jx-text-base);
-        font-weight: 700;
-        cursor: pointer;
-        min-height: 48px;
-      }
-      .jx-active__map-link {
-        display: inline-flex; align-items: center; gap: var(--jx-space-1);
-        color: var(--brand); font-size: var(--jx-text-sm);
-        font-weight: 600; text-decoration: none; margin-top: var(--jx-space-1);
-      }
-      .jx-active__route-btn {
-        display: flex; align-items: center; justify-content: center; gap: var(--jx-space-2);
-        min-height: 48px; width: 100%;
-        background: var(--surface-elevated); border: 2px solid var(--brand);
-        border-radius: 999px; color: var(--brand);
-        font-size: var(--jx-text-sm); font-weight: 700;
-        text-decoration: none; cursor: pointer;
-      }
-      .jx-active__store-name {
-        font-size: var(--jx-text-md); color: var(--text);
-      }
-      .jx-active__card-row {
-        display: flex; align-items: center; gap: var(--jx-space-2);
-      }
-      .jx-active__card-icon {
-        font-size: 18px; color: var(--brand); margin-top: 2px; flex-shrink: 0;
-      }
-      .jx-active__card-icon--dest {
-        color: var(--jx-color-brand-600);
-      }
-      .jx-active__info-line {
-        display: flex; align-items: center; gap: var(--jx-space-2);
-        font-size: var(--jx-text-sm); color: var(--text-muted);
-        padding-left: 26px;
-      }
-      .jx-active__info-line--notes {
-        color: var(--brand); font-weight: 600; font-style: italic;
-      }
-      .jx-active__info-icon {
-        font-size: 14px; color: var(--text-muted); flex-shrink: 0;
-      }
-      .jx-active__info-line--notes .jx-active__info-icon {
-        color: var(--brand);
-      }
-      .jx-active__payment-info {
-        display: flex; flex-direction: column; gap: var(--jx-space-1);
-        margin-bottom: 2em;
-      }
-      .jx-active__receipt-line {
-        margin: 0; font-size: var(--jx-text-sm); color: var(--text-muted);
-      }
-      .jx-active__receipt-line strong { color: var(--text); }
-      .jx-active__primary {
-        background: var(--brand);
-        color: var(--brand-contrast);
-        border-radius: 999px;
-      }
-      .jx-active__secondary {
-        background: transparent;
-        color: var(--brand);
-        border: 2px solid var(--brand);
-        border-radius: 999px;
-      }
-      .jx-active__action-error {
-        margin: 8px 0 0;
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--error);
-        text-align: center;
-      }
-      .jx-active__overlay {
-        position: fixed;
-        inset: 0;
-        background: rgba(0,0,0,0);
-        display: flex;
-        align-items: flex-end;
-        justify-content: center;
-        z-index: 100;
-        animation: jx-fade-in 0.25s ease forwards;
-      }
-      @keyframes jx-fade-in {
-        to { background: rgba(0,0,0,0.5); }
-      }
-      .jx-active__modal {
-        width: 100%;
-        max-width: 420px;
-        background: var(--jx-color-surface);
-        border-radius: 20px 20px 0 0;
-        padding: var(--jx-space-5);
-        display: flex;
-        flex-direction: column;
-        gap: var(--jx-space-3);
-        animation: jx-slide-up 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-      }
-      @keyframes jx-slide-up {
-        from { transform: translateY(100%); }
-        to { transform: translateY(0); }
-      }
-      .jx-active__modal-title {
-        margin: 0;
-        font-size: var(--jx-text-lg);
-        font-weight: 700;
-        text-align: center;
-      }
-      .jx-active__modal-opt {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: var(--jx-space-1);
-        padding: var(--jx-space-4);
-        background: var(--surface-elevated);
-        border: 2px solid var(--brand-wash-border);
-        border-radius: var(--jx-radius-lg);
-        cursor: pointer;
-        font: inherit;
-        text-align: center;
-      }
-      .jx-active__modal-opt:hover {
-        background: var(--brand-wash);
-      }
-      .jx-active__modal-fa {
-        font-size: 24px; color: var(--brand);
-      }
-      .jx-active__modal-label {
-        font-weight: 700;
-        font-size: var(--jx-text-md);
-      }
-      .jx-active__modal-desc {
-        font-size: var(--jx-text-xs);
-        color: var(--jx-color-neutral-500);
-      }
-      .jx-active__modal-cancel {
-        border: 0;
-        background: transparent;
-        color: var(--jx-color-neutral-500);
-        font: inherit;
-        font-size: var(--jx-text-sm);
-        cursor: pointer;
-        padding: var(--jx-space-2);
-        text-align: center;
-      }
-      .jx-active__phone-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--jx-space-2);
-        background: transparent;
-        border: none;
-        padding: 0;
-        font: inherit;
-        font-size: var(--jx-text-sm);
-        color: var(--brand);
-        font-weight: 600;
-        cursor: pointer;
-        text-align: left;
-      }
-      .jx-active__modal-opt--whatsapp {
-        border-color: var(--success);
-      }
-      .jx-active__modal-opt--whatsapp:hover {
-        background: var(--success-bg);
-      }
-      .jx-active__modal-fa--whatsapp {
-        color: var(--success) !important;
-      }
+      .jx-ativa__modal { width: 100%; max-width: 480px; padding-bottom: calc(var(--jx-space-5) + env(safe-area-inset-bottom, 0px)); }
     `,
   ],
 })
@@ -530,13 +233,45 @@ export class EntregadorEntregaAtivaPage implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
-  protected readonly iconStore = faStore;
-  protected readonly iconLocation = faLocationDot;
-  protected readonly iconBox = faBoxOpen;
-  protected readonly iconNotes = faNoteSticky;
-  protected readonly iconMap = faMapLocationDot;
-  protected readonly iconPhone = faPhone;
-  protected readonly iconWhatsApp = faCommentDots;
+  private readonly v4 = inject(EntregadorV4Service);
+  protected readonly brl = brl;
+  protected readonly me = signal<LatLng | null>(null, { equal: sameLatLng });
+  protected readonly others = signal<CourierDelivery[]>([]);
+  protected readonly acting = signal(false);
+  protected readonly helpOpen = signal(false);
+  protected readonly helpSent = signal(false);
+  protected readonly help = signal<HelpResult | null>(null);
+
+  /** Você → A (coleta) → B (destino, só depois da coleta — RN-013). */
+  protected readonly stops = computed<RouteStop[]>(() => {
+    const d = this.delivery();
+    const out: RouteStop[] = [];
+    const me = this.me();
+    const a = this.pickupPoint();
+    const b = this.dropoffPoint();
+    if (me) out.push({ ...me, label: 'você', kind: 'courier' });
+    if (a && d?.state === 'ACEITA') out.push({ ...a, label: 'A', kind: 'store' });
+    if (b) out.push({ ...b, label: 'B', kind: 'destination' });
+    return out;
+  });
+
+  /** Minutos até o próximo ponto, a ~15 km/h (estimativa simples, sem trânsito). */
+  protected readonly etaMin = computed<number | null>(() => {
+    const me = this.me();
+    const target = this.delivery()?.state === 'ACEITA' ? this.pickupPoint() : this.dropoffPoint();
+    if (!me || !target) return null;
+    return Math.max(1, Math.round(haversineM(me, target) / 250));
+  });
+
+  protected readonly headline = computed(() => {
+    const d = this.delivery();
+    if (!d) return '';
+    if (d.state === 'ACEITA') return `Coletar na ${d.merchant_trade_name ?? 'loja'}`;
+    return `Entregar ${d.dropoff_neighborhood_name ? 'na ' + d.dropoff_neighborhood_name : 'ao cliente'}`;
+  });
+
+  /** A próxima corrida aceita (quando tem mais de uma ao mesmo tempo). */
+  protected readonly next = computed(() => this.others().find((o) => o.id !== this.delivery()?.id) ?? null);
 
   protected readonly delivery = signal<CourierDelivery | null>(null);
 
@@ -563,7 +298,6 @@ export class EntregadorEntregaAtivaPage implements OnInit {
   );
   protected readonly loading = signal(true);
   protected readonly error = signal(false);
-  protected readonly showPhoneModal = signal(false);
   protected readonly productImageUrl = signal<string | null>(null);
   protected readonly showLightbox = signal(false);
   protected readonly actionError = signal<string | null>(null);
@@ -611,6 +345,8 @@ export class EntregadorEntregaAtivaPage implements OnInit {
         ? await this.svc.getDelivery(courierId, deliveryId)
         : await this.svc.activeDelivery(courierId);
       this.delivery.set(d);
+      void this.svc.activeDeliveries(courierId).then((l) => this.others.set(l), () => this.others.set([]));
+      void currentPosition().then((p) => p && this.me.set(p));
       if (d?.has_image) {
         const url = await this.svc.deliveryImageUrl(courierId, d.id);
         this.productImageUrl.set(url);
@@ -689,34 +425,14 @@ export class EntregadorEntregaAtivaPage implements OnInit {
   protected callPhone(): void {
     const phone = this.delivery()?.recipient_phone;
     if (!phone) return;
-    this.showPhoneModal.set(false);
     window.location.href = `tel:${phone}`;
   }
 
   protected openWhatsApp(): void {
     const phone = this.delivery()?.recipient_phone;
     if (!phone) return;
-    this.showPhoneModal.set(false);
     const number = phone.replace(/^\+/, '');
     window.open(`https://wa.me/${number}`, '_blank');
-  }
-
-  protected askCollect(): void {
-    this.confirmDialog.set({
-      title: 'Deseja realmente coletar a entrega?',
-      message: 'Confirme que você já retirou o pedido na loja.',
-      confirmLabel: 'Já coletei',
-      action: () => this.collect(),
-    });
-  }
-
-  protected askAdvance(): void {
-    this.confirmDialog.set({
-      title: 'Deseja realmente confirmar a chegada?',
-      message: 'Confirme que você chegou ao local de entrega.',
-      confirmLabel: 'Cheguei no destino',
-      action: () => this.advance(),
-    });
   }
 
   protected askRefusal(): void {
@@ -743,37 +459,91 @@ export class EntregadorEntregaAtivaPage implements OnInit {
     if (pending) await pending.action();
   }
 
-  private async collect(): Promise<void> {
+  protected async collect(): Promise<void> {
     const d = this.delivery();
     const courierId = this.auth.me()?.courier_id;
     if (!d || !courierId) return;
     const pos = await currentPosition();
     if (pos === null) {
-      this.actionError.set('Precisamos da sua localização pra confirmar a coleta. Ative o GPS e tente de novo.');
+      this.actionError.set('Precisamos da sua localização para confirmar a coleta. Ative o GPS e tente de novo.');
       return;
     }
     this.actionError.set(null);
-    await this.svc.markCollected(courierId, d.id, pos.lat, pos.lng);
-    await this.reload();
+    this.acting.set(true);
+    try {
+      await this.svc.markCollected(courierId, d.id, pos.lat, pos.lng);
+      await this.reload();
+    } catch {
+      this.actionError.set('Não deu para confirmar a coleta agora. Tente de novo.');
+    } finally {
+      this.acting.set(false);
+    }
   }
 
-  private async advance(): Promise<void> {
+  protected async advance(): Promise<void> {
     const d = this.delivery();
     const courierId = this.auth.me()?.courier_id;
     if (!d || !courierId) return;
     const pos = await currentPosition();
     if (pos === null) {
-      this.actionError.set('Precisamos da sua localização pra confirmar a chegada. Ative o GPS e tente de novo.');
+      this.actionError.set('Precisamos da sua localização para confirmar a chegada. Ative o GPS e tente de novo.');
       return;
     }
     this.actionError.set(null);
-    await this.svc.markArrived(courierId, d.id, pos.lat, pos.lng);
-    if (d.proof_method === 'none') {
-      await this.svc.finalizeNoProof(courierId, d.id, pos.lat, pos.lng);
-      void this.router.navigate(['/entregador/entrega', d.id, 'concluida']);
-    } else {
-      void this.router.navigate(['/entregador/entrega', d.id, 'comprovar', 'delivery']);
+    this.acting.set(true);
+    try {
+      await this.svc.markArrived(courierId, d.id, pos.lat, pos.lng);
+      if (d.proof_method === 'none') {
+        await this.svc.finalizeNoProof(courierId, d.id, pos.lat, pos.lng);
+        void this.router.navigate(['/entregador/entrega', d.id, 'concluida']);
+      } else {
+        void this.router.navigate(['/entregador/entrega', d.id, 'comprovar', 'delivery']);
+      }
+    } catch {
+      this.actionError.set('Não deu para confirmar a chegada agora. Tente de novo.');
+    } finally {
+      this.acting.set(false);
     }
+  }
+
+  protected wazeUrl(): string {
+    const d = this.delivery();
+    if (!d) return '';
+    const p = d.state === 'ACEITA' ? this.pickupPoint() : this.dropoffPoint();
+    if (p) return `https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`;
+    const addr = d.state === 'ACEITA' ? d.pickup_address : `${d.dropoff_address ?? ''} ${d.dropoff_number ?? ''}`;
+    return `https://waze.com/ul?q=${encodeURIComponent(addr.trim())}&navigate=yes`;
+  }
+
+  protected mapsUrl(): string {
+    return this.delivery()?.state === 'ACEITA' ? this.pickupMapsUrl() : this.routeMapsUrl();
+  }
+
+  protected goTo(id: number): void {
+    void this.router.navigate(['/entregador/entrega-ativa'], { queryParams: { deliveryId: id } }).then(() => this.reload());
+  }
+
+  /** Ajuda: registra no servidor (com a posição) e mostra quem chamar. */
+  protected async openHelp(): Promise<void> {
+    this.helpOpen.set(true);
+    const courierId = this.auth.me()?.courier_id;
+    if (!courierId || this.helpSent()) return;
+    const pos = this.me() ?? (await currentPosition());
+    try {
+      this.help.set(
+        await this.v4.help(courierId, { delivery_id: this.delivery()?.id ?? null, lat: pos?.lat ?? null, lng: pos?.lng ?? null }),
+      );
+      this.helpSent.set(true);
+    } catch {
+      /* sem rede: os botões de 190/192 continuam funcionando */
+    }
+  }
+
+  protected helpWhatsApp(phone: string): string {
+    const p = this.me();
+    const where = p ? ` Estou aqui: https://maps.google.com/?q=${p.lat},${p.lng}` : '';
+    const text = `Preciso de ajuda durante uma entrega do Jaxegô.${where}`;
+    return `https://wa.me/${phone.replace(/^\+/, '')}?text=${encodeURIComponent(text)}`;
   }
 
   private refusal(): void {

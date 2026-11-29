@@ -8,11 +8,14 @@ import {
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import {
-  faHouse,
-  faMap,
-  faBoxOpen,
+  faMotorcycle,
+  faListUl,
+  faWallet,
   faUser,
 } from '@fortawesome/free-solid-svg-icons';
+import { AuthService } from '@jaxego/core/auth/auth.service';
+import { EntregadorService } from '../features/entregador/entregador.service';
+import { CourierPauseService } from '../features/entregador/v4/pause.service';
 import { OfferMonitorService } from '../features/entregador/oferta/offer-monitor.service';
 import { OfferSheetComponent } from '../features/entregador/oferta/offer-sheet.component';
 
@@ -52,6 +55,7 @@ import { OfferSheetComponent } from '../features/entregador/oferta/offer-sheet.c
       [offer]="monitor.offer()"
       [result]="monitor.offerResult()"
       [processing]="monitor.processing()"
+      [context]="monitor.context()"
       (accept)="monitor.accept($event)"
       (decline)="monitor.decline($event)"
     />
@@ -126,15 +130,30 @@ import { OfferSheetComponent } from '../features/entregador/oferta/offer-sheet.c
 export class EntregadorShellComponent implements OnInit, OnDestroy {
   protected readonly monitor = inject(OfferMonitorService);
 
+  private readonly auth = inject(AuthService);
+  private readonly svc = inject(EntregadorService);
+  private readonly pause = inject(CourierPauseService);
+
+  // Layout v4: Rua, Corridas, Ganhos, Perfil (os preços por zona saem da Rua e do Perfil).
   protected readonly tabs = [
-    { path: '/entregador/inicio', label: 'Início', icon: faHouse },
-    { path: '/entregador/entregas', label: 'Entregas', icon: faBoxOpen },
-    { path: '/entregador/cobertura', label: 'Zonas', icon: faMap },
+    { path: '/entregador/inicio', label: 'Rua', icon: faMotorcycle },
+    { path: '/entregador/entregas', label: 'Corridas', icon: faListUl },
+    { path: '/entregador/ganhos', label: 'Ganhos', icon: faWallet },
     { path: '/entregador/perfil', label: 'Perfil', icon: faUser },
   ];
 
   ngOnInit(): void {
     this.monitor.startMonitoring();
+    void this.resumePause();
+  }
+
+  /** Se o app abriu no meio de uma pausa, agenda a volta para online. */
+  private async resumePause(): Promise<void> {
+    await this.auth.loadMe();
+    const id = this.auth.me()?.courier_id;
+    if (!id) return;
+    const profile = await this.svc.profile(id);
+    if (profile?.paused_until) this.pause.resumeIfNeeded(id, profile.paused_until);
   }
 
   ngOnDestroy(): void {

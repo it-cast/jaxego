@@ -37,7 +37,8 @@
               "../../node_modules/@fontsource/fraunces/500-italic.css",
               "../../node_modules/@fontsource/jetbrains-mono/400.css",
               "../../node_modules/@fontsource/jetbrains-mono/600.css",
-              "../../packages/shared/src/styles/global.scss"
+              "../../packages/shared/src/styles/global.scss",
+              "src/styles/v4.scss"
             ],
             "stylePreprocessorOptions": { "includePaths": ["../../packages/shared/src/styles"] },
             "scripts": []
@@ -88,7 +89,8 @@
               "../../node_modules/@fontsource/fraunces/500-italic.css",
               "../../node_modules/@fontsource/jetbrains-mono/400.css",
               "../../node_modules/@fontsource/jetbrains-mono/600.css",
-              "../../packages/shared/src/styles/global.scss"
+              "../../packages/shared/src/styles/global.scss",
+              "src/styles/v4.scss"
             ],
             "stylePreprocessorOptions": { "includePaths": ["../../packages/shared/src/styles"] },
             "scripts": []

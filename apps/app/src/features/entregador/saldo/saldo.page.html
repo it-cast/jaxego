@@ -1,7 +1,7 @@
 @if (balanceState() === 'loading') {
   <jx-dots-loader />
 } @else {
-<jx-page-header title="Saldo" />
+<jx-page-header title="Extrato e saque" backLink="/entregador/ganhos" />
 <section class="jx-saldo" aria-labelledby="saldo-heading">
 
   @if (balanceState() === 'error') {

@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EntregadorSaldoPage } from './saldo.page';
 import {
@@ -42,7 +43,7 @@ async function setup(
   configure?.(svc);
   await TestBed.configureTestingModule({
     imports: [EntregadorSaldoPage],
-    providers: [{ provide: SaldoService, useValue: svc }],
+    providers: [{ provide: SaldoService, useValue: svc }, provideRouter([])],
   }).compileComponents();
   const fixture = TestBed.createComponent(EntregadorSaldoPage);
   fixture.detectChanges();

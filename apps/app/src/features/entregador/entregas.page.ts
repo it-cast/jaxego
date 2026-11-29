@@ -2,428 +2,305 @@ import {
   ChangeDetectionStrategy,
   Component,
   OnInit,
+  computed,
   inject,
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { IonContent } from '@ionic/angular/standalone';
 import { AuthService } from '@jaxego/core/auth/auth.service';
-import { FaIconComponent } from '@fortawesome/angular-fontawesome';
-import { faBoxOpen, faCircle, faLocationDot } from '@fortawesome/free-solid-svg-icons';
-import { PageHeaderComponent, MoneyComponent, DotsLoaderComponent } from '@jaxego/shared/components';
+import { DotsLoaderComponent } from '@jaxego/shared/components';
 import { deliveryStateLabel } from '@jaxego/shared/util/delivery-format';
+import { ErrorStateComponent } from '@jaxego/shared/state';
+import { CourierDelivery, EntregadorService } from './entregador.service';
 import {
-  EmptyStateComponent,
-  ErrorStateComponent,
-  LoadingSkeletonComponent,
-} from '@jaxego/shared/state';
-import { CourierDelivery, CourierDeliveryListItem, EntregadorService } from './entregador.service';
+  brl,
+  hhmm,
+  km,
+  whenShort,
+  EntregadorV4Service,
+  type RunItem,
+  type RunsOut,
+  type RunsPeriod,
+} from './v4/v4.service';
 
+const PERIOD_LABEL: Record<RunsPeriod, string> = { today: 'Hoje', week: 'Semana', month: 'Mês' };
+
+/**
+ * Corridas (wireframe v4 E-Corridas.html): a corrida em andamento no topo com a linha
+ * de etapas, filtro Hoje / Semana / Mês / Com retorno, total do período e a lista com
+ * loja, bairro, situação e quanto rendeu. Toque abre o detalhe.
+ */
 @Component({
   selector: 'jx-entregador-entregas',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    IonContent,
-    PageHeaderComponent,
-    EmptyStateComponent,
-    ErrorStateComponent,
-    LoadingSkeletonComponent,
-    MoneyComponent,
-    FaIconComponent,
-    DotsLoaderComponent,
-  ],
+  imports: [IonContent, ErrorStateComponent, DotsLoaderComponent],
   template: `
     <ion-content>
-      @if (loading()) {
-        <jx-dots-loader />
-      } @else {
-      <jx-page-header title="Entregas" />
+      <div class="v4-screen">
+        <div class="v4-row">
+          <h1 class="v4-h1 v4-grow">Corridas</h1>
+          <button type="button" class="v4-btn v4-btn--ghost" [attr.aria-expanded]="searching()" (click)="toggleSearch()">
+            {{ searching() ? 'Fechar' : 'Buscar' }}
+          </button>
+        </div>
+        @if (searching()) {
+          <input
+            class="v4-input"
+            type="search"
+            placeholder="Loja, bairro ou número da corrida"
+            aria-label="Buscar corrida"
+            [value]="query()"
+            (input)="onQuery($any($event.target).value)"
+          />
+        }
 
-      <div class="jx-entregas">
-        @if (error()) {
+        @for (d of actives(); track d.id) {
+          <button type="button" class="v4-card v4-card--strong jx-runs__active" (click)="goActive(d.id)">
+            <span class="v4-row">
+              <span class="v4-title v4-grow">Em andamento <span class="v4-mono">#{{ d.id }}</span></span>
+              @if (d.price_cents) {
+                <span class="v4-mono v4-title v4-gain">{{ brl(d.price_cents, { sign: true }) }}</span>
+              }
+            </span>
+            <ol class="v4-line" aria-label="Etapas da corrida">
+              <li class="is-done">Aceita</li>
+              <li [class.is-now]="d.state === 'ACEITA'" [class.is-done]="d.state !== 'ACEITA'">Coleta</li>
+              <li [class.is-now]="d.state === 'COLETADA'">A caminho</li>
+              <li>Entrega</li>
+            </ol>
+            <span class="v4-sm v4-muted">
+              {{ d.merchant_trade_name ?? 'Loja' }}@if (d.dropoff_neighborhood_name) { para {{ d.dropoff_neighborhood_name }}}. Toque para voltar à corrida.
+            </span>
+          </button>
+        }
+
+        <div class="v4-row jx-runs__chips" role="group" aria-label="Período">
+          @for (p of periods; track p) {
+            <button type="button" class="v4-chip" [class.v4-chip--on]="period() === p" [attr.aria-pressed]="period() === p" (click)="setPeriod(p)">
+              {{ periodLabel[p] }}
+            </button>
+          }
+          <span class="v4-spacer"></span>
+          <button type="button" class="v4-chip" [class.v4-chip--on]="withReturn()" [attr.aria-pressed]="withReturn()" (click)="toggleReturn()">
+            Com retorno
+          </button>
+        </div>
+
+        @if (loading()) {
+          <jx-dots-loader />
         } @else if (error()) {
-          <jx-error-state
-            message="Nao foi possivel carregar suas entregas."
-            (retry)="reload()"
-          />
-        } @else if (!items().length) {
-          <jx-empty-state
-            imgSrc="heavy-box-amico.svg"
-            title="Nenhuma corrida ainda"
-            message="Quando voce aceitar uma corrida, ela aparece aqui."
-          />
+          <jx-error-state message="Não foi possível carregar suas corridas." (retry)="reload()" />
         } @else {
-          <div class="jx-entregas__filter">
-            <label class="jx-entregas__filter-label">
-              <span>Filtrar por data</span>
-              <input
-                type="date"
-                class="jx-entregas__filter-input"
-                [value]="filterDate()"
-                (input)="onFilterDate($event)"
-              />
-            </label>
-            @if (filterDate()) {
-              <button type="button" class="jx-entregas__filter-clear" (click)="clearFilter()">Limpar</button>
+          @if (runs(); as r) {
+            <div class="v4-row v4-sm">
+              <span class="v4-muted">{{ periodLabel[period()] }}</span>
+              <span class="v4-mono v4-title">{{ r.count }} corrida{{ r.count === 1 ? '' : 's' }}</span>
+              <span class="v4-spacer"></span>
+              <span class="v4-mono v4-title v4-gain">{{ brl(r.earnings_cents, { sign: true }) }}</span>
+            </div>
+
+            @for (it of r.items; track it.id) {
+              <button type="button" class="v4-list-row" (click)="open(it)">
+                <span class="v4-col v4-col--tight v4-grow">
+                  <span><span class="v4-mono">#{{ it.id }}</span> {{ it.merchant_trade_name ?? 'Loja' }}@if (it.neighborhood_name) {, {{ it.neighborhood_name }}}</span>
+                  <span class="v4-sm v4-muted"><span class="v4-dot" [class]="dotClass(it)" aria-hidden="true"></span>{{ statusLine(it) }}</span>
+                </span>
+                <span class="v4-mono v4-title" [class.v4-gain]="it.earned_cents > 0">{{ brl(it.earned_cents, { sign: true }) }}</span>
+              </button>
+            } @empty {
+              <p class="v4-sm v4-muted">
+                @if (query()) {
+                  Nenhuma corrida encontrada para "{{ query() }}".
+                } @else {
+                  Nenhuma corrida {{ emptyPeriod() }}. Fique online na aba Rua para receber ofertas.
+                }
+              </p>
             }
-          </div>
-          <ul class="jx-entregas__list">
-            @for (d of filtered(); track d.id) {
-              <li class="jx-entregas__card" (click)="open(d)">
-                <div class="jx-entregas__card-head">
-                  <div class="jx-entregas__card-icon">
-                    <fa-icon [icon]="iconBox" aria-hidden="true" />
-                  </div>
-                  <span class="jx-entregas__card-title">
-                    {{ shortDate(d.created_at) }} | #{{ d.id }}
-                  </span>
-                  <span class="jx-entregas__badge"
-                    [class.jx-entregas__badge--ok]="d.state === 'FINALIZADA'"
-                    [class.jx-entregas__badge--active]="isActive(d.state)"
-                    [class.jx-entregas__badge--cancel]="d.state === 'CANCELADA'"
-                  >{{ stateLabel(d.state) }}</span>
-                </div>
-                <div class="jx-entregas__timeline">
-                  <div class="jx-entregas__tl-step">
-                    <fa-icon [icon]="iconCircle" class="jx-entregas__tl-dot jx-entregas__tl-dot--pickup" aria-hidden="true" />
-                    <div>
-                      <strong class="jx-entregas__tl-label">{{ d.pickup_address || 'Coleta' }}</strong>
-                      <p class="jx-entregas__tl-sub"><jx-money [cents]="d.price_cents ?? d.fee_cents" /></p>
-                    </div>
-                  </div>
-                  <div class="jx-entregas__tl-line"></div>
-                  <div class="jx-entregas__tl-step">
-                    <fa-icon [icon]="iconPin" class="jx-entregas__tl-dot jx-entregas__tl-dot--drop" aria-hidden="true" />
-                    <div>
-                      <strong class="jx-entregas__tl-label">{{ d.dropoff_address || 'Entrega' }}@if (d.dropoff_number) {, {{ d.dropoff_number }}}</strong>
-                      @if (d.distance_m) {
-                        <p class="jx-entregas__tl-sub">{{ formatKm(d.distance_m) }}</p>
-                      }
-                    </div>
-                  </div>
-                </div>
-              </li>
-            }
-          </ul>
+          }
         }
       </div>
 
-      @if (selectedDelivery(); as d) {
-        <div class="jx-detail-backdrop" (click)="closeDetail()"></div>
-        <div class="jx-detail-modal" role="dialog" aria-modal="true">
-          <div class="jx-detail-modal__handle"></div>
-          <h2 class="jx-detail-modal__title">Entrega #{{ d.id }}</h2>
-          <span class="jx-detail-modal__status" [class.jx-detail-modal__status--done]="d.state === 'FINALIZADA'">
-            {{ stateLabel(d.state) }}
-          </span>
-
-          <div class="jx-detail-modal__section">
-            <span class="jx-detail-modal__label">Coleta</span>
-            <p class="jx-detail-modal__value">{{ d.pickup_address }}</p>
-            @if (d.pickup_neighborhood) {
-              <p class="jx-detail-modal__sub">{{ d.pickup_neighborhood }}</p>
-            }
+      @if (selected(); as d) {
+        <div class="jx-detail-backdrop" role="presentation" (click)="closeDetail()" (keyup.escape)="closeDetail()"></div>
+        <div class="jx-detail v4-sheet" role="dialog" aria-modal="true" aria-labelledby="jx-run-title">
+          <div class="v4-row">
+            <span class="v4-col v4-col--tight v4-grow">
+              <span class="v4-sm v4-muted">{{ stateLabel(d.state) }}</span>
+              <h2 class="v4-h1" id="jx-run-title">Corrida <span class="v4-mono">#{{ d.id }}</span></h2>
+            </span>
+            <span class="v4-big" [class.v4-gain]="(d.price_cents ?? 0) > 0">{{ brl(d.price_cents ?? d.fee_cents) }}</span>
           </div>
-
-          @if (d.dropoff_address) {
-            <div class="jx-detail-modal__section">
-              <span class="jx-detail-modal__label">Destino</span>
-              <p class="jx-detail-modal__value">
-                {{ d.dropoff_address }}@if (d.dropoff_number) {, {{ d.dropoff_number }}}
-              </p>
-            </div>
-          }
-
-          @if (d.recipient_name) {
-            <div class="jx-detail-modal__section">
-              <span class="jx-detail-modal__label">Destinatario</span>
-              <p class="jx-detail-modal__value">{{ d.recipient_name }}</p>
-            </div>
-          }
-
-          @if (d.items_description) {
-            <div class="jx-detail-modal__section">
-              <span class="jx-detail-modal__label">Itens</span>
-              <p class="jx-detail-modal__value">{{ d.items_description }} (x{{ d.items_quantity }})</p>
-            </div>
-          }
-
-          @if (d.receipt_method) {
-            <div class="jx-detail-modal__section">
-              <span class="jx-detail-modal__label">Recebimento</span>
-              <p class="jx-detail-modal__value">{{ receiptLabel(d.receipt_method) }}</p>
-            </div>
-          }
-
+          <ol class="v4-vline" aria-label="Trajeto">
+            <li class="is-done">
+              <span class="v4-title">A&nbsp; {{ d.merchant_trade_name ?? 'Coleta' }}</span><br />
+              <span class="v4-sm v4-muted">{{ d.pickup_address }}</span>
+            </li>
+            <li [class.is-done]="d.state === 'FINALIZADA' || d.state === 'ENTREGUE'">
+              <span class="v4-title">B&nbsp; {{ d.dropoff_address ?? d.dropoff_neighborhood_name ?? 'Entrega' }}@if (d.dropoff_number) {, {{ d.dropoff_number }}}</span><br />
+              <span class="v4-sm v4-muted">{{ d.dropoff_neighborhood_name }}@if (d.distance_m) { · {{ km(d.distance_m) }}}</span>
+            </li>
+          </ol>
+          <div class="v4-row v4-row--wrap">
+            @if (d.recipient_name) {<span class="v4-chip">Para {{ d.recipient_name }}</span>}
+            @if (d.items_description) {<span class="v4-chip">{{ d.items_description }} (x{{ d.items_quantity }})</span>}
+            @if (d.receipt_method) {<span class="v4-chip">{{ receiptLabel(d.receipt_method) }}</span>}
+            @if (d.created_at) {<span class="v4-chip">{{ whenShort(d.created_at) }}</span>}
+          </div>
           @if (d.notes) {
-            <div class="jx-detail-modal__section">
-              <span class="jx-detail-modal__label">Observacoes</span>
-              <p class="jx-detail-modal__value">{{ d.notes }}</p>
-            </div>
+            <div class="v4-note"><span class="v4-sm">Recado: {{ d.notes }}</span></div>
           }
-
-          <div class="jx-detail-modal__row">
-            <div class="jx-detail-modal__section">
-              <span class="jx-detail-modal__label">Valor</span>
-              <p class="jx-detail-modal__value jx-detail-modal__value--mono">
-                <jx-money [cents]="d.price_cents ?? d.fee_cents" />
-              </p>
-            </div>
-            <div class="jx-detail-modal__section">
-              <span class="jx-detail-modal__label">Data</span>
-              <p class="jx-detail-modal__value">{{ shortDate(d.created_at) }}</p>
-            </div>
-          </div>
-
-          <button type="button" class="jx-detail-modal__close" (click)="closeDetail()">Fechar</button>
+          <button type="button" class="v4-btn v4-btn--block" (click)="closeDetail()">Fechar</button>
         </div>
-      }
       }
     </ion-content>
   `,
-  styles: [`
-    .jx-entregas {
-      padding: var(--jx-space-3) var(--jx-space-4);
-    }
-    .jx-entregas__filter {
-      display: flex;
-      align-items: flex-end;
-      gap: var(--jx-space-2);
-      margin-bottom: var(--jx-space-2);
-    }
-    .jx-entregas__filter-label {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      font-size: var(--jx-text-xs);
-      color: var(--text-muted);
-      flex: 1;
-    }
-    .jx-entregas__filter-input {
-      min-height: 40px;
-      padding: 0 var(--jx-space-3);
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
-      border-radius: var(--jx-radius-lg, 12px);
-      color: var(--text);
-      font-size: var(--jx-text-sm);
-    }
-    .jx-entregas__filter-clear {
-      min-height: 40px;
-      padding: 0 var(--jx-space-3);
-      background: transparent;
-      border: 1px solid var(--border);
-      border-radius: var(--jx-radius-lg, 12px);
-      color: var(--text-muted);
-      font-size: var(--jx-text-xs);
-      cursor: pointer;
-    }
-    .jx-entregas__list {
-      list-style: none; margin: 0; padding: 0;
-      display: flex; flex-direction: column; gap: var(--jx-space-3);
-    }
-    .jx-entregas__card {
-      background: var(--surface-elevated); border: 1px solid var(--border);
-      border-radius: 16px; padding: var(--jx-space-3);
-      display: flex; flex-direction: column; gap: var(--jx-space-3);
-      cursor: pointer;
-    }
-    .jx-entregas__card-head {
-      display: flex; align-items: center; gap: var(--jx-space-2);
-    }
-    .jx-entregas__card-icon {
-      width: 40px; height: 40px; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 16px; color: var(--text-muted); flex-shrink: 0;
-    }
-    .jx-entregas__card-title {
-      flex: 1; font-size: var(--jx-text-sm); font-weight: 600; color: var(--text);
-    }
-    .jx-entregas__badge {
-      padding: 4px 12px; border-radius: 999px;
-      font-size: 10px; font-weight: 700;
-      text-transform: uppercase; letter-spacing: 0.04em;
-      background: var(--surface-sunken); color: var(--text-muted);
-    }
-    .jx-entregas__badge--ok { background: hsl(120 40% 93%); color: hsl(120 50% 35%); }
-    .jx-entregas__badge--active { background: var(--brand-wash); color: var(--brand); }
-    .jx-entregas__badge--cancel { background: hsl(0 70% 95%); color: hsl(0 60% 45%); }
-    .jx-entregas__timeline {
-      display: flex; flex-direction: column; padding-left: var(--jx-space-2);
-    }
-    .jx-entregas__tl-step {
-      display: flex; align-items: flex-start; gap: var(--jx-space-2);
-    }
-    .jx-entregas__tl-dot { font-size: 10px; margin-top: 4px; flex-shrink: 0; }
-    .jx-entregas__tl-dot--pickup { color: var(--brand); }
-    .jx-entregas__tl-dot--drop { color: hsl(0 70% 55%); }
-    .jx-entregas__tl-label { font-size: var(--jx-text-sm); color: var(--text); }
-    .jx-entregas__tl-sub { margin: 0; font-size: var(--jx-text-xs); color: var(--text-muted); }
-    .jx-entregas__tl-line { width: 1px; height: 16px; background: var(--border); margin-left: 4px; }
-
-    /* Detail bottom-sheet */
-    .jx-detail-backdrop {
-      position: fixed; inset: 0; z-index: 60;
-      background: rgba(0,0,0,0);
-      animation: jx-fade-in 0.25s ease forwards;
-    }
-    @keyframes jx-fade-in {
-      to { background: rgba(0,0,0,0.5); }
-    }
-    .jx-detail-modal {
-      position: fixed; bottom: 0; left: 0; right: 0; z-index: 70;
-      background: var(--surface-elevated);
-      border-radius: 20px 20px 0 0;
-      padding: var(--jx-space-4);
-      padding-bottom: max(var(--jx-space-5), env(safe-area-inset-bottom));
-      display: flex; flex-direction: column; gap: var(--jx-space-3);
-      max-height: 80vh; overflow-y: auto;
-      animation: jx-slide-up 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    @keyframes jx-slide-up {
-      from { transform: translateY(100%); }
-      to { transform: translateY(0); }
-    }
-    .jx-detail-modal__handle {
-      width: 40px; height: 4px; border-radius: 2px;
-      background: var(--border); align-self: center;
-    }
-    .jx-detail-modal__title {
-      margin: 0; font-size: var(--jx-text-lg, 18px); font-weight: 700; text-align: center;
-    }
-    .jx-detail-modal__status {
-      text-align: center; font-size: var(--jx-text-xs, 12px);
-      font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
-      color: var(--brand);
-    }
-    .jx-detail-modal__status--done { color: var(--success); }
-    .jx-detail-modal__section {
-      display: flex; flex-direction: column; gap: 2px;
-    }
-    .jx-detail-modal__label {
-      font-size: var(--jx-text-2xs, 10px); font-weight: 600;
-      text-transform: uppercase; letter-spacing: 0.06em;
-      color: var(--text-muted);
-    }
-    .jx-detail-modal__value {
-      margin: 0; font-size: var(--jx-text-sm, 14px); color: var(--text);
-    }
-    .jx-detail-modal__value--mono { font-family: var(--jx-font-mono); }
-    .jx-detail-modal__sub {
-      margin: 0; font-size: var(--jx-text-xs, 12px); color: var(--text-muted);
-    }
-    .jx-detail-modal__row {
-      display: grid; grid-template-columns: 1fr 1fr; gap: var(--jx-space-3);
-    }
-    .jx-detail-modal__close {
-      width: 100%; min-height: 50px;
-      background: var(--brand); border: 0;
-      border-radius: 999px; color: var(--brand-contrast);
-      font-size: var(--jx-text-md, 16px); font-weight: 700;
-      cursor: pointer;
-    }
-  `],
+  styles: [
+    `
+      .jx-runs__active { text-align: left; font: inherit; color: var(--text); cursor: pointer; width: 100%; }
+      .jx-runs__chips { gap: var(--jx-space-2); overflow-x: auto; }
+      .jx-detail-backdrop { position: fixed; inset: 0; z-index: 1500; background: var(--surface-overlay); }
+      .jx-detail {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 1600; margin: 0 auto; max-width: 480px;
+        max-height: 85dvh; overflow-y: auto; padding-bottom: calc(var(--jx-space-4) + env(safe-area-inset-bottom, 0px));
+      }
+    `,
+  ],
 })
 export class EntregadorEntregasPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly svc = inject(EntregadorService);
+  private readonly v4 = inject(EntregadorV4Service);
   private readonly router = inject(Router);
 
-  protected readonly items = signal<CourierDeliveryListItem[]>([]);
-  protected readonly filtered = signal<CourierDeliveryListItem[]>([]);
-  protected readonly filterDate = signal('');
+  protected readonly periods: RunsPeriod[] = ['today', 'week', 'month'];
+  protected readonly periodLabel = PERIOD_LABEL;
+  protected readonly period = signal<RunsPeriod>('today');
+  protected readonly withReturn = signal(false);
+  protected readonly searching = signal(false);
+  protected readonly query = signal('');
+  protected readonly runs = signal<RunsOut | null>(null);
+  protected readonly actives = signal<CourierDelivery[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal(false);
-  protected readonly selectedDelivery = signal<CourierDelivery | null>(null);
+  protected readonly selected = signal<CourierDelivery | null>(null);
+  private queryTimer: ReturnType<typeof setTimeout> | null = null;
+
+  protected readonly brl = brl;
+  protected readonly km = km;
+  protected readonly whenShort = whenShort;
+  protected readonly stateLabel = deliveryStateLabel;
+  protected readonly emptyPeriod = computed(() =>
+    ({ today: 'hoje', week: 'nesta semana', month: 'neste mês' })[this.period()],
+  );
+
+  private get courierId(): number | null {
+    return this.auth.me()?.courier_id ?? null;
+  }
 
   async ngOnInit(): Promise<void> {
+    await this.auth.loadMe();
+    const id = this.courierId;
+    if (id) this.actives.set(await this.svc.activeDeliveries(id).catch(() => []));
     await this.reload();
   }
 
   protected async reload(): Promise<void> {
-    const id = this.auth.me()?.courier_id;
+    const id = this.courierId;
     if (!id) {
       this.loading.set(false);
       return;
     }
     this.loading.set(true);
     this.error.set(false);
-    try {
-      const page = await this.svc.listDeliveries(id);
-      this.items.set(page.items);
-      this.applyFilter();
-    } catch {
-      this.error.set(true);
-    } finally {
-      this.loading.set(false);
+    const res = await this.v4.runs(id, this.period(), { withReturn: this.withReturn(), q: this.query().trim() || undefined });
+    if (res) this.runs.set(res);
+    else this.error.set(true);
+    this.loading.set(false);
+  }
+
+  protected setPeriod(p: RunsPeriod): void {
+    this.period.set(p);
+    void this.reload();
+  }
+
+  protected toggleReturn(): void {
+    this.withReturn.update((v) => !v);
+    void this.reload();
+  }
+
+  protected toggleSearch(): void {
+    this.searching.update((v) => !v);
+    if (!this.searching() && this.query()) {
+      this.query.set('');
+      void this.reload();
     }
   }
 
-  protected isActive(state: string): boolean {
-    return state === 'ACEITA' || state === 'COLETADA';
+  protected onQuery(value: string): void {
+    this.query.set(value);
+    if (this.queryTimer) clearTimeout(this.queryTimer);
+    this.queryTimer = setTimeout(() => void this.reload(), 350);
   }
 
-  protected async open(d: CourierDeliveryListItem): Promise<void> {
-    if (this.isActive(d.state)) {
-      void this.router.navigate(['/entregador/entrega-ativa']);
+  protected dotClass(it: RunItem): string {
+    if (it.state === 'CANCELADA') return 'v4-dot v4-dot--empty';
+    if (it.state === 'RECUSADA_NO_DESTINO') return 'v4-dot v4-dot--err';
+    if (it.state === 'ACEITA' || it.state === 'COLETADA') return 'v4-dot v4-dot--warn';
+    return 'v4-dot v4-dot--ok';
+  }
+
+  protected statusLine(it: RunItem): string {
+    const dist = it.distance_m ? `, ${km(it.distance_m)}` : '';
+    switch (it.state) {
+      case 'ENTREGUE':
+      case 'FINALIZADA':
+        return `entregue ${hhmm(it.at)}${dist}`;
+      case 'RECUSADA_NO_DESTINO':
+        return 'cliente ausente, retorno pago';
+      case 'CANCELADA': {
+        const who = it.cancel_actor_type === 'merchant' ? 'pela loja' : it.cancel_actor_type === 'courier' ? 'por você' : '';
+        return `cancelada ${who} ${it.collected ? 'depois' : 'antes'} da coleta`.replace('  ', ' ');
+      }
+      case 'ACEITA':
+        return 'aceita, a caminho da coleta';
+      case 'COLETADA':
+        return 'coletada, a caminho do cliente';
+      default:
+        return deliveryStateLabel(it.state).toLowerCase();
+    }
+  }
+
+  protected async open(it: RunItem): Promise<void> {
+    if (it.state === 'ACEITA' || it.state === 'COLETADA') {
+      this.goActive(it.id);
       return;
     }
-    const courierId = this.auth.me()?.courier_id;
-    if (!courierId) return;
+    const id = this.courierId;
+    if (!id) return;
     try {
-      const detail = await this.svc.getDelivery(courierId, d.id);
-      this.selectedDelivery.set(detail);
-    } catch { /* ignore */ }
+      this.selected.set(await this.svc.getDelivery(id, it.id));
+    } catch {
+      /* sem detalhe: a linha já mostra o essencial */
+    }
   }
 
   protected closeDetail(): void {
-    this.selectedDelivery.set(null);
+    this.selected.set(null);
+  }
+
+  protected goActive(deliveryId: number): void {
+    void this.router.navigate(['/entregador/entrega-ativa'], { queryParams: { deliveryId } });
   }
 
   protected receiptLabel(method: string): string {
     const map: Record<string, string> = {
-      dinheiro: 'Dinheiro',
-      maquina_loja: 'Maquina da loja',
+      dinheiro: 'Cliente pagou em dinheiro',
+      maquina_loja: 'Máquina da loja',
       aplicativo: 'Aplicativo',
-      ja_pago: 'Ja pago',
+      ja_pago: 'Já pago',
     };
     return map[method] ?? method;
-  }
-
-  protected readonly iconBox = faBoxOpen;
-  protected readonly iconCircle = faCircle;
-  protected readonly iconPin = faLocationDot;
-  protected readonly stateLabel = deliveryStateLabel;
-
-  protected formatKm(m: number): string {
-    return `~${(m / 1000).toFixed(1).replace('.', ',')} km`;
-  }
-
-  protected onFilterDate(e: Event): void {
-    this.filterDate.set((e.target as HTMLInputElement).value);
-    this.applyFilter();
-  }
-
-  protected clearFilter(): void {
-    this.filterDate.set('');
-    this.applyFilter();
-  }
-
-  private applyFilter(): void {
-    const date = this.filterDate();
-    if (!date) {
-      this.filtered.set(this.items());
-      return;
-    }
-    this.filtered.set(
-      this.items().filter((d) => d.created_at?.startsWith(date)),
-    );
-  }
-
-  protected shortDate(iso: string | null): string {
-    if (!iso) return '';
-    const d = new Date(iso);
-    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   }
 }

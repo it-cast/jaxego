@@ -7,6 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import {
   DataTableColumn,
   DataTableComponent,
@@ -103,8 +104,13 @@ export class EntregadorSaldoPage {
     return b ? formatCents(b.minimum_cents) : '';
   });
 
+  private readonly route = inject(ActivatedRoute);
+
   constructor() {
-    void this.loadAll();
+    void this.loadAll().then(() => {
+      // Vindo de Ganhos > "Sacar por Pix": já abre a confirmação do saque.
+      if (this.route.snapshot.queryParamMap.get('sacar') === '1' && this.canWithdraw()) this.openConfirm();
+    });
   }
 
   protected async loadAll(): Promise<void> {

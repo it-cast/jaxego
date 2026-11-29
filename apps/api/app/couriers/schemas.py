@@ -343,6 +343,8 @@ class CourierDocumentItem(BaseModel):
     status: str
     reject_reason: str | None = None
     reject_detail: str | None = None
+    # v4: aviso "Sua CNH vence em N dias" (tela Documentos e conta).
+    expires_at: datetime | None = None
 
 
 class CourierDocumentAdminItem(BaseModel):
@@ -406,8 +408,15 @@ class CourierProfileOut(BaseModel):
     whatsapp_opt_in: bool = False
     daily_goal_cents: int | None = None
     terms_version: str | None = None
+    # v4 (migration 0053 + campos já existentes que a tela nova mostra)
+    terms_accepted_at: datetime | None = None
+    paused_until: datetime | None = None
+    online_since: datetime | None = None
+    created_at: datetime | None = None
+    has_mei: bool = False
+    has_bank_account: bool = False
 
-    @field_validator("online_until", mode="after")
+    @field_validator("online_until", "terms_accepted_at", "paused_until", "online_since", "created_at", mode="after")
     @classmethod
     def _online_until_utc(cls, v: datetime | None) -> datetime | None:
         return _utc_ou_none(v)

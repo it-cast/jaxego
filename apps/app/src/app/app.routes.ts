@@ -16,9 +16,8 @@ const authRoutes: Routes = [
   },
   {
     path: 'esqueci-senha',
-    data: { profile: 'entregador' },
     loadComponent: () =>
-      import('@jaxego/shared/features/auth/esqueci-senha.page').then((m) => m.EsqueciSenhaPage),
+      import('../features/auth/esqueci-senha.page').then((m) => m.AppEsqueciSenhaPage),
   },
 ];
 
@@ -45,6 +44,27 @@ const entregadorRoutes: Routes = [
         loadComponent: () =>
           import('../features/entregador/entregas.page').then(
             (m) => m.EntregadorEntregasPage
+          ),
+      },
+      {
+        path: 'ganhos',
+        loadComponent: () =>
+          import('../features/entregador/ganhos/ganhos.page').then(
+            (m) => m.EntregadorGanhosPage
+          ),
+      },
+      {
+        path: 'ganhos/extrato',
+        loadComponent: () =>
+          import('../features/entregador/saldo/saldo.page').then(
+            (m) => m.EntregadorSaldoPage
+          ),
+      },
+      {
+        path: 'oferta-perdida',
+        loadComponent: () =>
+          import('../features/entregador/oferta-perdida/oferta-perdida.page').then(
+            (m) => m.EntregadorOfertaPerdidaPage
           ),
       },
       {

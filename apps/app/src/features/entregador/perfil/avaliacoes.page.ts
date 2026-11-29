@@ -150,7 +150,7 @@ export class AvaliacoesPage implements OnInit {
     this.loading.set(false);
   }
 
-  protected async loadMore(event: any): Promise<void> {
+  protected async loadMore(event: { target: { complete: () => void } }): Promise<void> {
     const id = this.auth.me()?.courier_id;
     if (!id) { event.target.complete(); return; }
     const offset = this.ratings().length;
