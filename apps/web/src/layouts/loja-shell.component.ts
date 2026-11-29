@@ -68,7 +68,50 @@ function pareceEndereco(q: string): boolean {
       (logout)="logout()"
     />
     <jx-avisos-entrega />
+    @if (ultimoAcesso(); as ua) {
+      <div class="jx-acesso" role="status">
+        <span>Último acesso desta conta: {{ ua }}. Se não foi você, troque a senha.</span>
+        <button type="button" class="jx-acesso__ok" (click)="fecharAcesso()">Entendi</button>
+      </div>
+    }
   `,
+  styles: [
+    `
+      .jx-acesso {
+        position: fixed;
+        left: 50%;
+        bottom: var(--jx-space-4);
+        transform: translateX(-50%);
+        z-index: 40;
+        display: flex;
+        align-items: center;
+        gap: var(--jx-space-3);
+        max-width: min(640px, calc(100vw - 2 * var(--jx-space-4)));
+        padding: var(--jx-space-3) var(--jx-space-4);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--jx-radius-lg);
+        background: var(--surface-elevated);
+        color: var(--text);
+        font-size: var(--jx-text-sm);
+        box-shadow: var(--shadow-lg, 0 8px 24px rgb(0 0 0 / 0.18));
+      }
+      .jx-acesso__ok {
+        min-height: 36px;
+        padding: 0 var(--jx-space-3);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--jx-radius-md);
+        background: var(--surface);
+        color: var(--text);
+        font: inherit;
+        font-weight: var(--jx-weight-semibold);
+        cursor: pointer;
+      }
+      .jx-acesso__ok:focus-visible {
+        outline: none;
+        box-shadow: var(--focus-ring);
+      }
+    `,
+  ],
 })
 export class LojaShellComponent implements OnDestroy {
   private readonly auth = inject(AuthService);
@@ -78,6 +121,24 @@ export class LojaShellComponent implements OnDestroy {
   private readonly avisos = inject(AvisosEntregaService);
 
   private readonly ultima = signal<UltimaEntrega | null>(null);
+
+  /** "ontem, 20:10" — o login anterior desta conta, mostrado uma vez por entrada. */
+  protected readonly ultimoAcesso = computed(() => {
+    const iso = this.auth.previousLoginAt();
+    if (!iso) return null;
+    const d = new Date(iso);
+    const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const dias = Math.round(
+      (new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000,
+    );
+    if (dias === 0) return `hoje, ${hora}`;
+    if (dias === 1) return `ontem, ${hora}`;
+    return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${hora}`;
+  });
+
+  protected fecharAcesso(): void {
+    this.auth.dismissPreviousLogin();
+  }
 
   constructor() {
     effect(() => {

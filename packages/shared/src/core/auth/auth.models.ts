@@ -9,6 +9,8 @@ export interface TokenPair {
   refresh_token: string;
   token_type: string; // "bearer"
   expires_in: number; // access token lifetime, seconds
+  /** Login anterior a este (ISO-8601 UTC); só vem no login, nulo no primeiro acesso. */
+  previous_login_at?: string | null;
 }
 
 /** Standard error envelope: { error: { code, message, request_id } }. */

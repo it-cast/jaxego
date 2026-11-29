@@ -36,6 +36,13 @@ export class AuthService {
   private readonly _accessToken = signal<string | null>(null);
   private readonly _me = signal<Me | null>(null);
   private readonly _role = signal<string | null>(null);
+  private readonly _previousLoginAt = signal<string | null>(null);
+  /** Login anterior da conta (do último login desta sessão); null no primeiro acesso. */
+  readonly previousLoginAt = this._previousLoginAt.asReadonly();
+  /** Esconde o aviso de "último acesso" depois que a pessoa viu. */
+  dismissPreviousLogin(): void {
+    this._previousLoginAt.set(null);
+  }
 
   readonly isAuthenticated = computed(() => this._accessToken() !== null);
   /** Resolved identity/surface (null until loadMe() runs). */
@@ -131,6 +138,7 @@ export class AuthService {
       );
       this._accessToken.set(pair.access_token);
       this._role.set(this.decodeRole(pair.access_token));
+      this._previousLoginAt.set(pair.previous_login_at ?? null);
       return { ok: true };
     } catch (err) {
       return this.mapError(err);

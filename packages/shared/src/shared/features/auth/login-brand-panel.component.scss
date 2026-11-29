@@ -190,6 +190,37 @@
   animation: jx-lv-blink 1.6s ease-in-out infinite;
 }
 
+.jx-login-visual__linha {
+  display: flex;
+  gap: var(--jx-space-3);
+  margin: 0 0 var(--jx-space-4);
+  padding: 0;
+  list-style: none;
+
+  li {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-top: var(--jx-space-2);
+    border-top: 4px solid var(--jx-neutral-600);
+    font-size: var(--jx-text-sm);
+    color: var(--jx-neutral-300);
+  }
+
+  strong {
+    color: var(--jx-neutral-0);
+  }
+
+  .jx-login-visual__linha--d {
+    border-top-color: var(--jx-neutral-0);
+  }
+
+  .jx-login-visual__linha--c {
+    border-top-color: var(--jx-brand-500);
+  }
+}
+
 .jx-login-visual__props {
   list-style: none;
   margin: 0;

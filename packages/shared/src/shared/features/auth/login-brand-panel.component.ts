@@ -40,10 +40,15 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
           </span>
         </div>
 
+        <ol class="jx-login-visual__linha">
+          <li class="jx-login-visual__linha--d"><strong>Você chama</strong><span>endereço e pronto</span></li>
+          <li class="jx-login-visual__linha--d"><strong>Um entregador aceita</strong><span>pelo preço que ele definiu</span></li>
+          <li class="jx-login-visual__linha--c"><strong>Você acompanha</strong><span>no mapa, até a porta</span></li>
+          <li><strong>Entregue</strong></li>
+        </ol>
         <ul class="jx-login-visual__props">
-          <li><span class="jx-login-visual__num">&lt; 60s</span> para um entregador aceitar</li>
-          <li><span class="jx-login-visual__num">foto + GPS</span> em toda entrega</li>
-          <li><span class="jx-login-visual__num">PIX</span>, cartão ou pagamento direto</li>
+          <li>O frete vai inteiro para o entregador.</li>
+          <li>Sem mensalidade no plano avulso.</li>
         </ul>
       </div>
     </aside>
