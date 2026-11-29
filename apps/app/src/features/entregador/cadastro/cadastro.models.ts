@@ -29,7 +29,19 @@ export interface CourierSignupRequest {
   bank_account?: string | null;
   bank_account_digit?: string | null;
   bank_account_type?: BankAccountType | null;
+  // v4 (migration 0051): o servidor grava a versão dos termos e a data do aceite.
+  vehicle_model?: string | null;
+  vehicle_color?: string | null;
+  emergency_contact_name?: string | null;
+  emergency_contact_phone_e164?: string | null;
+  whatsapp_opt_in?: boolean;
+  referral_source?: ReferralSource | null;
 }
+
+export type ReferralSource = 'indicacao' | 'instagram' | 'whatsapp' | 'menu_certo' | 'loja' | 'panfleto' | 'outro';
+
+/** Versão dos termos mostrada no aceite (o servidor grava a vigente). */
+export const TERMS_VERSION_LABEL = '2026-11';
 
 export interface CourierSignupResponse {
   courier_id: number;

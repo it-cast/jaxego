@@ -59,8 +59,8 @@ import { CourierProfile, EntregadorService } from '../entregador.service';
       }
 
       @if (showPwdModal()) {
-        <div class="jx-modal-overlay" (click)="closePwdModal()">
-          <div class="jx-modal" (click)="$event.stopPropagation()">
+        <div class="jx-modal-overlay" role="presentation" (click)="$event.target === $event.currentTarget && closePwdModal()" (keyup.escape)="closePwdModal()">
+          <div class="jx-modal" role="dialog" aria-modal="true" aria-label="Alterar senha">
             <div class="jx-modal__header">
               <h3 class="jx-modal__title">Alterar senha</h3>
               <button class="jx-modal__close" (click)="closePwdModal()">
@@ -186,7 +186,7 @@ export class EditarDadosPage implements OnInit {
     if (!id) return;
     this.saving.set(true);
     this.msg.set(null);
-    const data: Record<string, any> = {};
+    const data: Record<string, string> = {};
     if (this.name.trim()) data['full_name'] = this.name.trim();
     const ok = await this.svc.updateProfile(id, data);
     this.saving.set(false);
