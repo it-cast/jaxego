@@ -1,0 +1,142 @@
+<div class="jx-fin__head">
+  <h1 class="jx-fin__title">Financeiro</h1>
+  <span class="jx-fin__sp"></span>
+  <div class="jx-fin__months" role="group" aria-label="Mês">
+    @for (m of meses; track m) {
+      <button
+        type="button"
+        class="jx-fin__chip"
+        [class.jx-fin__chip--on]="m === competencia()"
+        [attr.aria-pressed]="m === competencia()"
+        (click)="escolher(m)"
+      >{{ nomeDoMes(m) }}</button>
+    }
+  </div>
+  <button type="button" class="jx-fin__btn" [disabled]="exporting()" (click)="exportar()">
+    {{ exporting() ? 'Gerando…' : 'Exportar CSV' }}
+  </button>
+</div>
+@if (exportError()) {
+  <p class="jx-fin__error" role="alert">{{ exportError() }}</p>
+}
+
+@switch (state()) {
+  @case ('loading') {
+    <div class="jx-fin__skel" aria-busy="true" aria-label="Carregando o financeiro"></div>
+  }
+  @case ('error') {
+    <jx-error-state message="Não conseguimos carregar o financeiro. Tente de novo." retryLabel="Tentar de novo" (retry)="load()" />
+  }
+  @default {
+    @if (resumo(); as r) {
+      <section class="jx-fin__plans" aria-label="Plano e projeção">
+        <jx-ponto-virada [resumo]="r" />
+        <div class="jx-fin__cards">
+          @if (atual(); as a) {
+            <article class="jx-fin__card">
+              <div class="jx-fin__row">
+                <h2 class="jx-fin__h2">{{ a.name }}</h2>
+                <span class="jx-fin__tag">seu plano</span>
+              </div>
+              <span class="jx-fin__big">{{ a.price_monthly_cents > 0 ? money(a.price_monthly_cents) : money(a.fee_per_delivery_cents) }}</span>
+              <span class="jx-fin__muted">
+                @if (a.price_monthly_cents > 0) {
+                  por mês{{ a.fee_per_delivery_cents > 0 ? ', mais ' + money(a.fee_per_delivery_cents) + ' por entrega' : ', taxa zero por entrega' }}. Você paga o frete ao entregador.
+                } @else {
+                  de taxa por entrega, mais o frete do entregador. Sem mensalidade.
+                }
+              </span>
+            </article>
+          }
+          @if (alternativa(); as alt) {
+            <article class="jx-fin__card">
+              <h2 class="jx-fin__h2">{{ alt.name }}</h2>
+              <span class="jx-fin__big">{{ money(alt.price_monthly_cents) }}</span>
+              <span class="jx-fin__muted">
+                por mês, {{ alt.fee_per_delivery_cents > 0 ? money(alt.fee_per_delivery_cents) + ' por entrega' : 'taxa zero por entrega' }}. Você paga só o frete.
+              </span>
+              <a class="jx-fin__primary" routerLink="/loja/plano">Assinar por {{ money(alt.price_monthly_cents) }}</a>
+            </article>
+          }
+          <article class="jx-fin__card">
+            <h2 class="jx-fin__h2">{{ ehMesCorrente() ? 'Projeção do mês' : 'Fechamento do mês' }}</h2>
+            <span class="jx-fin__big">{{ r.projected_deliveries }}</span>
+            <span class="jx-fin__muted">
+              @if (ehMesCorrente()) {
+                {{ projecaoTexto() }}
+              } @else {
+                entregas, {{ money(r.fee_total_cents) }} de taxa e {{ money(r.freight_total_cents) }} de frete.
+              }
+            </span>
+          </article>
+        </div>
+      </section>
+
+      <div class="jx-fin__grid">
+        <section class="jx-fin__panel" aria-labelledby="jx-fin-faturas">
+          <div class="jx-fin__row">
+            <h2 id="jx-fin-faturas" class="jx-fin__h2">Faturas</h2>
+            <span class="jx-fin__muted">fecha no dia 1º</span>
+            <span class="jx-fin__sp"></span>
+            <a class="jx-fin__link" routerLink="/loja/saldo">Meu saldo</a>
+          </div>
+          @if (invoices() === null) {
+            <div class="jx-fin__skel jx-fin__skel--sm" aria-busy="true"></div>
+          } @else if (invoicesError()) {
+            <p class="jx-fin__muted" role="alert">Não foi possível carregar as faturas.</p>
+          } @else if (invoices()!.length === 0) {
+            <p class="jx-fin__muted">Nenhuma fatura ainda. A primeira fecha no dia 1º do próximo mês.</p>
+          } @else {
+            <table class="jx-fin__table">
+              <caption class="jx-fin__sr">Faturas da loja</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Período</th>
+                  <th scope="col">Taxa</th>
+                  <th scope="col">Vence</th>
+                  <th scope="col">Situação</th>
+                  <th scope="col"><span class="jx-fin__sr">Ação</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (inv of invoices(); track inv.id) {
+                  <tr>
+                    <td>{{ periodo(inv) }}</td>
+                    <td class="jx-fin__mono">{{ money(inv.amount_cents) }}</td>
+                    <td class="jx-fin__mono">{{ vencimento(inv) }}</td>
+                    <td>
+                      <span class="jx-fin__dot jx-fin__dot--{{ inv.status }}" aria-hidden="true"></span>{{ statusLabel(inv) }}
+                    </td>
+                    <td><a class="jx-fin__link" routerLink="/loja/faturas" [queryParams]="{ id: inv.id }">Abrir</a></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </section>
+
+        <section class="jx-fin__panel" aria-labelledby="jx-fin-bairro">
+          <h2 id="jx-fin-bairro" class="jx-fin__h2">Frete médio por bairro</h2>
+          @for (f of r.frete_por_bairro; track f.neighborhood_id) {
+            <div class="jx-fin__bairro">
+              <div class="jx-fin__row">
+                <span>{{ f.neighborhood_name }}</span>
+                <span class="jx-fin__muted">{{ f.deliveries }} {{ f.deliveries === 1 ? 'entrega' : 'entregas' }}</span>
+                <span class="jx-fin__sp"></span>
+                <span class="jx-fin__mono">{{ money(f.avg_price_cents) }}</span>
+              </div>
+              <div class="jx-fin__bar" aria-hidden="true">
+                <div [style.width.%]="(f.avg_price_cents / maxBairro()) * 100"></div>
+              </div>
+            </div>
+          } @empty {
+            <p class="jx-fin__muted">Sem entregas com frete neste mês.</p>
+          }
+          @if (r.frete_por_bairro.length) {
+            <span class="jx-fin__muted">Use para decidir a taxa de entrega que você cobra do seu cliente.</span>
+          }
+        </section>
+      </div>
+    }
+  }
+}

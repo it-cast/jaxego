@@ -1,116 +1,154 @@
-// Tela 11 — store dashboard (UI-SPEC §4.2). Tokens only.
+// Loja · Balcão (layout v4). Tokens apenas.
+@use '../v4';
 
 :host {
-  display: block;
-}
-
-.jx-dash__head {
-  display: flex;
-  align-items: center;
-  gap: var(--jx-space-4);
-  margin-bottom: var(--jx-space-5);
-}
-
-.jx-dash__title {
-  flex: 1;
-  margin: 0;
-  font-family: var(--jx-font-display);
-  font-size: var(--jx-text-2xl);
-  font-weight: var(--jx-weight-semibold);
-  color: var(--text);
-
-  em {
-    font-family: var(--jx-font-serif-accent);
-    font-style: italic;
-    font-weight: var(--jx-weight-medium);
-    color: var(--brand);
-  }
-}
-
-.jx-dash__new {
-  min-height: 44px;
-  padding: 0 var(--jx-space-4);
-  background: var(--brand);
-  color: var(--brand-contrast);
-  border: none;
-  border-radius: var(--jx-radius-lg);
-  font-weight: var(--jx-weight-bold);
-  cursor: pointer;
-  white-space: nowrap;
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-  }
-}
-
-.jx-dash__stats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--jx-space-3);
-  margin-bottom: var(--jx-space-5);
-}
-
-@media (max-width: 640px) {
-  .jx-dash__stats {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-.jx-dash__stat {
   display: flex;
   flex-direction: column;
-  gap: var(--jx-space-1);
-  background: var(--surface-elevated);
-  border: 1px solid var(--border);
-  border-radius: var(--jx-radius-lg);
-  padding: var(--jx-space-4);
+  gap: var(--jx-space-4);
 }
 
-.jx-dash__stat-value {
-  font-family: var(--jx-font-mono);
-  font-size: var(--jx-text-2xl);
-  font-weight: var(--jx-weight-bold);
-  color: var(--text);
+.jx-balcao__h1 {
+  @include v4.sr-only;
 }
 
-.jx-dash__stat-label {
-  font-size: var(--jx-text-2xs);
-  font-weight: var(--jx-weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
+.jx-balcao__floor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--jx-space-4);
 }
 
-.jx-dash__incurso-title {
-  margin: 0 0 var(--jx-space-3);
-  font-family: var(--jx-font-display);
-  font-size: var(--jx-text-md);
-  font-weight: var(--jx-weight-semibold);
-  color: var(--text);
+.jx-balcao__map {
+  flex: 2 1 520px;
+  min-height: 380px;
 }
 
-.jx-dash__num {
-  font-family: var(--jx-font-mono);
-  font-size: var(--jx-text-base);
-}
+.jx-balcao__chip {
+  @include v4.panel;
+  position: absolute;
+  left: var(--jx-space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--jx-space-2);
+  padding: var(--jx-space-2) var(--jx-space-3);
+  font-size: var(--jx-text-sm);
+  box-shadow: var(--shadow-sm);
 
-.jx-dash__rowaction {
-  text-align: right;
-
-  button {
-    min-height: 44px;
-    padding: 0 var(--jx-space-2);
-    background: transparent;
-    border: none;
-    color: var(--info);
-    text-decoration: underline;
-    cursor: pointer;
-
-    &:focus-visible {
-      outline: none;
-      box-shadow: var(--focus-ring);
-      border-radius: var(--jx-radius-lg);
-    }
+  span {
+    color: var(--text-muted);
   }
+
+  &--top {
+    top: var(--jx-space-3);
+  }
+
+  &--bottom {
+    bottom: var(--jx-space-3);
+  }
+}
+
+.jx-balcao__fila {
+  flex: 1 1 340px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--jx-space-3);
+}
+
+.jx-balcao__fila-head,
+.jx-balcao__row {
+  display: flex;
+  align-items: center;
+  gap: var(--jx-space-3);
+}
+
+.jx-balcao__h2 {
+  margin: 0;
+  font-size: var(--jx-text-md);
+  font-weight: var(--jx-weight-bold);
+}
+
+.jx-balcao__sp {
+  flex: 1;
+}
+
+.jx-balcao__muted {
+  color: var(--text-muted);
+  font-size: var(--jx-text-sm);
+}
+
+.jx-balcao__link {
+  font-size: var(--jx-text-sm);
+  color: var(--brand);
+  font-weight: var(--jx-weight-semibold);
+}
+
+.jx-balcao__mono {
+  @include v4.mono;
+}
+
+.jx-balcao__strong {
+  font-weight: var(--jx-weight-bold);
+}
+
+.jx-balcao__comanda {
+  @include v4.comanda;
+}
+
+.jx-balcao__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--jx-text-sm);
+}
+
+.jx-balcao__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--state-criada);
+
+  &--aceita {
+    background: var(--state-aceita);
+  }
+  &--coletada {
+    background: var(--state-coletada);
+  }
+  &--entregue {
+    background: var(--state-entregue);
+  }
+  &--cancelada {
+    background: var(--state-recusada);
+  }
+  &--agendada {
+    background: var(--surface-elevated);
+    border: 2px solid var(--state-agendada);
+  }
+}
+
+.jx-balcao__empty {
+  @include v4.panel;
+  margin: 0;
+  padding: var(--jx-space-4);
+  color: var(--text-muted);
+  font-size: var(--jx-text-sm);
+
+  p {
+    margin: 0 0 var(--jx-space-3);
+  }
+}
+
+.jx-balcao__cta {
+  @include v4.btn-primary;
+}
+
+.jx-balcao__retry {
+  @include v4.btn;
+  min-height: 36px;
+  margin-left: var(--jx-space-2);
+}
+
+.jx-balcao__skel {
+  height: 88px;
+  border-radius: var(--jx-radius-md);
+  background: var(--surface-sunken);
 }

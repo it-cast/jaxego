@@ -1,0 +1,69 @@
+// Mapa do balcão (layout v4). Encapsulamento desligado: o Leaflet injeta os pinos
+// fora da view do Angular. Todos os seletores começam com jx-bmap. Tokens apenas.
+jx-balcao-map {
+  display: block;
+}
+
+.jx-bmap {
+  position: relative;
+  height: 100%;
+  min-height: 360px;
+  border: 1px solid var(--border);
+  border-radius: var(--jx-radius-lg);
+  overflow: hidden;
+  background: var(--surface-sunken);
+}
+
+.jx-bmap__host {
+  position: absolute;
+  inset: 0;
+}
+
+.jx-bmap__placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  font-size: var(--jx-text-sm);
+}
+
+.jx-bmap__overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 500;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.jx-bmap-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 14px;
+  border: 2px solid var(--surface-elevated);
+  background: var(--nav-bg);
+  color: var(--text-inverse);
+  font-family: var(--jx-font-mono);
+  font-size: var(--jx-text-xs);
+  font-weight: var(--jx-weight-bold);
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  box-shadow: var(--shadow-sm);
+
+  &--courier {
+    background: var(--brand);
+    color: var(--brand-contrast);
+  }
+
+  &--destination {
+    background: var(--success);
+    color: var(--on-color);
+  }
+}

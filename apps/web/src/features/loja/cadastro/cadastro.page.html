@@ -50,6 +50,14 @@
           />
         </div>
 
+        @if (form.controls.account_type.value === 'cnpj') {
+          <div class="jx-field">
+            <label class="jx-label" for="legal_name">Razão social <span class="jx-cadastro__novo">novo</span></label>
+            <input id="legal_name" class="jx-input" formControlName="legal_name" maxlength="160" />
+            <p class="jx-field__hint">Como está na Receita. Se não souber agora, deixe em branco e conferimos depois.</p>
+          </div>
+        }
+
         <div class="jx-field">
           <label class="jx-label" for="category">Categoria</label>
           <select id="category" class="jx-input" formControlName="category">
@@ -69,7 +77,12 @@
       <fieldset class="jx-cadastro__step">
         <legend class="jx-sr-only">Contato e acesso</legend>
         <div class="jx-field">
-          <label class="jx-label" for="phone">Telefone (WhatsApp)</label>
+          <label class="jx-label" for="contact_name">Nome do responsável <span class="jx-cadastro__novo">novo</span></label>
+          <input id="contact_name" class="jx-input" autocomplete="name" formControlName="contact_name" maxlength="120" />
+        </div>
+
+        <div class="jx-field">
+          <label class="jx-label" for="phone">Celular</label>
           <input
             id="phone"
             class="jx-input jx-mono"
@@ -88,8 +101,13 @@
           }
         </div>
 
+        <label class="jx-cadastro__check">
+          <input type="checkbox" formControlName="whatsapp_opt_in" />
+          <span>Quero receber avisos de entrega por WhatsApp <span class="jx-cadastro__novo">novo</span></span>
+        </label>
+
         <div class="jx-field">
-          <label class="jx-label" for="email">E-mail</label>
+          <label class="jx-label" for="email">E-mail de acesso</label>
           <input
             id="email"
             class="jx-input"
@@ -232,6 +250,10 @@
             </div>
           </div>
           <div class="jx-field">
+            <label class="jx-label" for="pickup_instructions">Recado padrão para quem vem coletar <span class="jx-cadastro__novo">novo</span></label>
+            <input id="pickup_instructions" class="jx-input" formControlName="pickup_instructions" maxlength="255" placeholder="Ex.: retirar no balcão dos fundos" />
+          </div>
+          <div class="jx-field">
             <label class="jx-label" for="uf">Estado (UF)</label>
             <input
               id="uf"
@@ -256,6 +278,23 @@
     @if (current() === 3) {
       <fieldset class="jx-cadastro__step">
         <legend class="jx-sr-only">Escolha do plano</legend>
+        <div class="jx-field">
+          <span class="jx-label" id="vol-l">Quantas entregas você faz por mês, mais ou menos? <span class="jx-cadastro__novo">novo</span></span>
+          <div class="jx-cadastro__chips" role="group" aria-labelledby="vol-l">
+            @for (v of volumes; track v.valor) {
+              <button type="button" class="jx-cadastro__chip" [class.jx-cadastro__chip--on]="form.controls.volume.value === v.valor" [attr.aria-pressed]="form.controls.volume.value === v.valor" (click)="escolher('volume', v.valor)">{{ v.rotulo }}</button>
+            }
+          </div>
+        </div>
+        <div class="jx-field">
+          <span class="jx-label" id="org-l">Como conheceu o Jaxegô? <span class="jx-cadastro__novo">novo</span></span>
+          <div class="jx-cadastro__chips" role="group" aria-labelledby="org-l">
+            @for (o of origens; track o.valor) {
+              <button type="button" class="jx-cadastro__chip" [class.jx-cadastro__chip--on]="form.controls.referral_source.value === o.valor" [attr.aria-pressed]="form.controls.referral_source.value === o.valor" (click)="escolher('referral_source', o.valor)">{{ o.rotulo }}</button>
+            }
+          </div>
+        </div>
+
         <div class="jx-cadastro__cycle-row">
           <jx-cycle-toggle
             [cycle]="cycle()"
@@ -280,7 +319,8 @@
             <input type="checkbox" formControlName="consent" />
             Concordo com os
             <a href="/termos" target="_blank" rel="noopener" class="jx-link">Termos de Uso</a> e a
-            <a href="/privacidade" target="_blank" rel="noopener" class="jx-link">Política de Privacidade</a>.
+            <a href="/privacidade" target="_blank" rel="noopener" class="jx-link">Política de Privacidade</a>, versão
+            <span class="jx-mono">{{ termsVersion }}</span>. Guardamos a versão e a data do seu aceite.
           </label>
           @if (form.controls.consent.touched && !form.controls.consent.value) {
             <p class="jx-cadastro__consent-error" role="alert">

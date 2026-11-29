@@ -1,0 +1,168 @@
+// Régua do turno (layout v4). Tokens apenas.
+:host {
+  display: block;
+}
+
+.jx-regua {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--jx-radius-lg);
+  padding: var(--jx-space-4);
+}
+
+.jx-regua__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--jx-space-3);
+}
+
+.jx-regua__title {
+  margin: 0;
+  font-size: var(--jx-text-md);
+  font-weight: var(--jx-weight-bold);
+  letter-spacing: -0.01em;
+}
+
+.jx-regua__sub {
+  color: var(--text-muted);
+  font-size: var(--jx-text-sm);
+}
+
+.jx-regua__sp {
+  flex: 1;
+}
+
+.jx-regua__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--jx-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--jx-text-xs);
+  color: var(--text-muted);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--jx-space-1);
+  }
+}
+
+.jx-regua__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+
+  &--agendada {
+    border: 2px solid var(--state-agendada);
+    background: var(--surface-elevated);
+  }
+  &--aceita {
+    background: var(--state-aceita);
+  }
+  &--coletada {
+    background: var(--state-coletada);
+  }
+  &--entregue {
+    background: var(--state-entregue);
+  }
+}
+
+.jx-regua__empty {
+  margin: var(--jx-space-3) 0 0;
+  color: var(--text-muted);
+  font-size: var(--jx-text-sm);
+}
+
+.jx-regua__track {
+  position: relative;
+  margin-top: var(--jx-space-3);
+  border-top: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.jx-regua__hour {
+  position: absolute;
+  top: 4px;
+  padding-left: 4px;
+  border-left: 1px solid var(--border);
+  height: 100%;
+  font-family: var(--jx-font-mono);
+  font-size: var(--jx-text-xs);
+  color: var(--text-muted);
+}
+
+.jx-regua__bar {
+  position: absolute;
+  height: 24px;
+  padding: 4px 6px;
+  border-radius: var(--jx-radius-sm);
+  background: var(--state-criada);
+  color: var(--on-color);
+  font-family: var(--jx-font-mono);
+  font-size: var(--jx-text-xs);
+  font-weight: var(--jx-weight-semibold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none;
+  line-height: 16px;
+
+  &:hover {
+    filter: brightness(1.08);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+    z-index: 2;
+  }
+
+  &--aceita {
+    background: var(--state-aceita);
+  }
+  &--coletada {
+    background: var(--state-coletada);
+    color: var(--text);
+  }
+  &--entregue {
+    background: var(--state-entregue);
+  }
+  &--cancelada {
+    background: var(--state-cancelada);
+    opacity: 0.7;
+  }
+  &--agendada {
+    background: var(--surface-elevated);
+    color: var(--text);
+    border: 1px dashed var(--text);
+  }
+}
+
+.jx-regua__now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid var(--brand);
+  z-index: 1;
+}
+
+.jx-regua__now-label {
+  position: absolute;
+  bottom: 2px;
+  padding-left: 6px;
+  font-family: var(--jx-font-mono);
+  font-size: var(--jx-text-xs);
+  font-weight: var(--jx-weight-bold);
+  color: var(--brand);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .jx-regua__bar {
+    transition: filter var(--jx-motion-fast) var(--jx-motion-easing-out);
+  }
+}

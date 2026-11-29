@@ -25,6 +25,13 @@ export interface ShellCommand {
   icon?: IconDefinition;
   /** Termos extras de busca, além do rótulo. */
   keywords?: string;
+  /**
+   * Gerador: em vez de aparecer na lista, transforma o texto digitado num comando
+   * (ex.: "#4821" → "Abrir entrega #4821"; "Rua Cel. Barbosa, 210" → "Chamar
+   * entregador para Rua Cel. Barbosa, 210"). Devolve null quando não se aplica.
+   * Os comandos gerados vêm antes dos demais.
+   */
+  fromQuery?: (query: string) => ShellCommand | null;
 }
 
 /** Minúsculas, sem acento: "Configurações" casa com "configuracoes". */
@@ -72,7 +79,7 @@ function normalizar(texto: string): string {
             [attr.aria-activedescendant]="results().length ? 'jx-cmd-opt-' + active() : null"
             autocomplete="off"
             spellcheck="false"
-            placeholder="Digite o nome de uma tela ou ação"
+            [attr.placeholder]="placeholder()"
             [value]="query()"
             (input)="onInput($event)"
           />
@@ -103,7 +110,7 @@ function normalizar(texto: string): string {
             </button>
           } @empty {
             <p class="jx-cmd__empty">
-              Nada encontrado para “{{ query() }}”. Tente o nome de uma tela, como “entregas”.
+              Nada encontrado para “{{ query() }}”. {{ emptyHint() }}
             </p>
           }
         </div>
@@ -119,6 +126,8 @@ function normalizar(texto: string): string {
 export class CommandPaletteComponent {
   readonly open = input(false);
   readonly commands = input<ShellCommand[]>([]);
+  readonly placeholder = input('Digite o nome de uma tela ou ação');
+  readonly emptyHint = input('Tente o nome de uma tela, como “entregas”.');
 
   readonly closed = output<void>();
   readonly picked = output<ShellCommand>();
@@ -132,12 +141,18 @@ export class CommandPaletteComponent {
 
   /** Todas as palavras digitadas precisam aparecer no rótulo, na dica ou nos termos extras. */
   protected readonly results = computed(() => {
-    const termos = normalizar(this.query()).split(/\s+/).filter(Boolean);
-    if (!termos.length) return this.commands();
-    return this.commands().filter((cmd) => {
+    const bruto = this.query().trim();
+    const estaticos = this.commands().filter((cmd) => !cmd.fromQuery);
+    const termos = normalizar(bruto).split(/\s+/).filter(Boolean);
+    if (!termos.length) return estaticos;
+    const gerados = this.commands()
+      .map((cmd) => (cmd.fromQuery ? cmd.fromQuery(bruto) : null))
+      .filter((cmd): cmd is ShellCommand => cmd !== null);
+    const casados = estaticos.filter((cmd) => {
       const alvo = normalizar(`${cmd.label} ${cmd.hint ?? ''} ${cmd.keywords ?? ''}`);
       return termos.every((t) => alvo.includes(t));
     });
+    return [...gerados, ...casados];
   });
 
   constructor() {

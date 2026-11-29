@@ -4,6 +4,7 @@ import {
   Component,
   ElementRef,
   inject,
+  computed,
   signal,
   viewChild,
 } from '@angular/core';
@@ -96,6 +97,41 @@ export class LoginPage implements AfterViewInit {
   }
 
   private readonly REMEMBER_KEY = 'jx-remember-email';
+  private readonly LAST_KEY = 'jx-last-access';
+
+  /** E-mail digitado, para achar o último acesso guardado neste navegador. */
+  private readonly emailDigitado = signal('');
+
+  /** "ontem, 20:10" do último acesso deste navegador com o e-mail digitado (sem senha, sem token). */
+  protected readonly ultimoAcesso = computed(() => {
+    const email = this.emailDigitado().trim().toLowerCase();
+    if (!email) return null;
+    try {
+      const mapa = JSON.parse(localStorage.getItem(this.LAST_KEY) ?? '{}') as Record<string, string>;
+      const iso = mapa[email];
+      if (!iso) return null;
+      const d = new Date(iso);
+      const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const dias = Math.round(
+        (new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000,
+      );
+      if (dias === 0) return `hoje, ${hora}`;
+      if (dias === 1) return `ontem, ${hora}`;
+      return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${hora}`;
+    } catch {
+      return null;
+    }
+  });
+
+  private guardarAcesso(email: string): void {
+    try {
+      const mapa = JSON.parse(localStorage.getItem(this.LAST_KEY) ?? '{}') as Record<string, string>;
+      mapa[email.trim().toLowerCase()] = new Date().toISOString();
+      localStorage.setItem(this.LAST_KEY, JSON.stringify(mapa));
+    } catch {
+      /* armazenamento indisponível: o aviso só não aparece */
+    }
+  }
 
   protected readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -126,6 +162,8 @@ export class LoginPage implements AfterViewInit {
       this.form.controls.email.setValue(saved);
       this.form.controls.remember.setValue(true);
     }
+    this.emailDigitado.set(this.form.controls.email.value);
+    this.form.controls.email.valueChanges.subscribe((v) => this.emailDigitado.set(v));
     this.emailRef()?.nativeElement.focus();
   }
 
@@ -166,6 +204,7 @@ export class LoginPage implements AfterViewInit {
     this.loading.set(false);
 
     if (result.ok) {
+      this.guardarAcesso(email);
       // Roteamento por papel via /me (R0.4) — resolve TODAS as superfícies,
       // inclusive courier/merchant (que o claim `role` do JWT não distingue).
       const me = await this.auth.loadMe();

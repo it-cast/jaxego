@@ -33,6 +33,10 @@ class TokenPair(BaseModel):
     refresh_token: str
     token_type: str = "bearer"
     expires_in: int  # access token lifetime, seconds
+    # DEC-007 / wireframe v4: login anterior a este (ISO-8601 UTC). Só vem no login
+    # (não no refresh); None no primeiro acesso. Mostrado ao usuário como
+    # "Último acesso: ontem, 20:10. Se não foi você, troque a senha."
+    previous_login_at: str | None = None
 
 
 class RefreshBody(BaseModel):

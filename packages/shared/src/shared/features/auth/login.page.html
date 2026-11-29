@@ -11,6 +11,14 @@
       <p class="jx-login__subtitle">{{ profileSubtitle }}</p>
     </header>
 
+    @if (profile === 'loja' || profile === 'equipe' || profile === 'admin') {
+      <div class="jx-login__tipos" role="group" aria-label="Tipo de conta">
+        <a class="jx-login__tipo" [class.jx-login__tipo--on]="profile === 'loja'" routerLink="/entrar" [attr.aria-current]="profile === 'loja' ? 'page' : null">Loja</a>
+        <a class="jx-login__tipo" [class.jx-login__tipo--on]="profile === 'equipe'" routerLink="/equipe/entrar" [attr.aria-current]="profile === 'equipe' ? 'page' : null">Equipe de entregadores</a>
+        <a class="jx-login__tipo" [class.jx-login__tipo--on]="profile === 'admin'" routerLink="/admin/entrar" [attr.aria-current]="profile === 'admin' ? 'page' : null">Admin da área</a>
+      </div>
+    }
+
     <form class="jx-login__form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <div class="jx-field">
         <label class="jx-label" for="email">E-mail</label>
@@ -57,7 +65,7 @@
       <div class="jx-login__row">
         <label class="jx-login__remember">
           <input type="checkbox" formControlName="remember" />
-          <span>Lembrar de mim</span>
+          <span>Continuar conectado neste navegador</span>
         </label>
         @if (resetPath) {
           <a class="jx-login__forgot" [routerLink]="resetPath" [queryParams]="resetQuery()">Esqueci minha senha</a>
@@ -93,6 +101,15 @@
       </button>
     </form>
 
+    @if (ultimoAcesso(); as ua) {
+      <p class="jx-login__acesso" role="status">
+        Último acesso deste navegador com este e-mail: {{ ua }}. Se não foi você, troque a senha.
+      </p>
+    }
+    <p class="jx-login__regra">
+      Depois de 5 senhas erradas a conta fica travada por 15 minutos. A mensagem de erro é a mesma para e-mail ou senha errados.
+    </p>
+
     @if (profile === 'loja') {
       <section class="jx-login__cta-block">
         <span>Não tem conta?</span> <a routerLink="/loja/cadastro">Cadastrar minha loja</a>
@@ -103,6 +120,9 @@
       </section>
     }
 
+    @if (profile === 'loja' || profile === 'equipe') {
+      <p class="jx-login__regra">É entregador? Baixe o app do entregador no celular.</p>
+    }
     <footer class="jx-login__footer">jaxego.com.br · Grupo Itcast</footer>
   </main>
 

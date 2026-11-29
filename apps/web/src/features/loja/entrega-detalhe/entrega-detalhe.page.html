@@ -1,0 +1,352 @@
+<main class="jx-detail">
+  @if (delivery(); as d) {
+    <header class="jx-detail__head">
+      <h1 class="jx-detail__id">#{{ d.reference_number ?? d.id }}</h1>
+      <span class="jx-detail__chip">
+        <span class="jx-detail__dot jx-detail__dot--{{ estadoDot(d.state) }}" aria-hidden="true"></span>
+        {{ estadoCurto[d.state] }}
+      </span>
+      @if (d.dropoff_address) {
+        <span class="jx-detail__addr">
+          {{ d.dropoff_address }}@if (d.dropoff_number) {, {{ d.dropoff_number }}}@if (d.dropoff_neighborhood_name) {, {{ d.dropoff_neighborhood_name }}}
+        </span>
+      }
+      <span class="jx-detail__sp"></span>
+      <button type="button" class="jx-detail__btn jx-detail__btn--ghost" (click)="copiarLink(d)">
+        {{ linkCopiado() ? 'Link copiado' : 'Copiar link de rastreio' }}
+      </button>
+      @if (d.state === 'FINALIZADA' || d.state === 'ENTREGUE') {
+        <a class="jx-detail__btn jx-detail__btn--ghost" [routerLink]="['/loja/entregas', d.id, 'recibo']">Recibo</a>
+      }
+      @if (canCancel(d)) {
+        <button type="button" class="jx-detail__btn" (click)="cancel(d)">Cancelar entrega</button>
+      }
+    </header>
+
+    @if (d.state === 'AGUARDANDO_PAGAMENTO') {
+      <!-- ── Pix pendente ── -->
+      <div class="jx-detail__pix" role="status" aria-live="polite">
+        <p class="jx-detail__hint">
+          Escaneie o QR code ou copie o código para pagar via Pix. O entregador é chamado assim que o pagamento for confirmado.
+        </p>
+        @if (d.pix_qr_code_base64) {
+          <img class="jx-detail__pix-qr" [src]="d.pix_qr_code_base64" alt="QR Code Pix" />
+        }
+        @if (d.pix_qr_code) {
+          <div class="jx-detail__pix-row">
+            <input class="jx-detail__pix-code" [value]="d.pix_qr_code" readonly aria-label="Código Pix copia e cola" />
+            <button
+              type="button"
+              class="jx-detail__btn"
+              (click)="copyPix(d.pix_qr_code)"
+              [attr.aria-label]="pixCopied() ? 'Copiado' : 'Copiar código Pix'"
+            >
+              <fa-icon [icon]="pixCopied() ? iconCheck : iconCopy" />
+            </button>
+          </div>
+          @if (pixCopied()) {
+            <p class="jx-detail__ok">Código copiado!</p>
+          }
+        }
+        <p class="jx-detail__hint">Aguardando confirmação do pagamento…</p>
+      </div>
+    } @else {
+      @if (d.state === 'AGENDADA') {
+        <div class="jx-detail__banner" role="status">
+          Agendada para {{ fmtScheduled(d.scheduled_at) }}. O entregador é chamado sozinho nessa hora.
+        </div>
+      }
+
+      <!-- ── A linha ── -->
+      <section class="jx-detail__box jx-detail__linha-wrap" aria-label="Linha da entrega">
+        @if (d.state === 'CANCELADA' || d.state === 'RECUSADA_NO_DESTINO') {
+          <ol class="jx-linha">
+            <li class="jx-linha__d"><strong>Criada</strong><span>{{ hora(linha()?.created_at ?? d.created_at) }}</span></li>
+            <li class="jx-linha__c">
+              <strong>{{ d.state === 'CANCELADA' ? 'Cancelada' : 'Recusada no destino' }}</strong>
+              <span>{{ hora(linha()?.cancelled_at) }}</span>
+            </li>
+          </ol>
+        } @else {
+          <ol class="jx-linha">
+            @for (e of estacoes(d); track e.rotulo) {
+              <li
+                [class.jx-linha__d]="e.estado === 'feito'"
+                [class.jx-linha__c]="e.estado === 'agora'"
+                [attr.aria-current]="e.estado === 'agora' ? 'step' : null"
+              >
+                <strong>{{ e.rotulo }}</strong>
+                <span [class.jx-detail__mono]="e.estado !== 'falta'">{{ e.detalhe }}</span>
+              </li>
+            }
+          </ol>
+        }
+      </section>
+
+      @if (trackingState(d) === 'CRIADA') {
+        <div class="jx-detail__banner" role="status" aria-live="polite">
+          Procurando entregador. A oferta foi enviada aos entregadores online da área.
+        </div>
+      }
+
+      <div class="jx-detail__cols">
+        <!-- ── Mapa ── -->
+        <section class="jx-detail__mapcol" aria-label="Mapa">
+          @if (pins().length) {
+            <jx-balcao-map class="jx-detail__map" [pins]="pins()" ariaLabel="Mapa da entrega">
+              @if (chegada(d); as c) {
+                <div class="jx-detail__eta">
+                  <span class="jx-detail__muted">Previsão de chegada</span>
+                  <span class="jx-detail__big">{{ c }}</span>
+                  @if (posicaoHa(d); as ha) {
+                    <span class="jx-detail__muted">posição atualizada há {{ ha }}</span>
+                  }
+                </div>
+              }
+            </jx-balcao-map>
+          } @else {
+            <div class="jx-detail__box jx-detail__nomap">O mapa aparece quando houver o endereço do destino geocodificado.</div>
+          }
+          @if (trail(); as t) {
+            <div class="jx-detail__box" data-teste="entrega-trajeto">
+              <h2 class="jx-detail__h2">Trajeto do entregador</h2>
+              <jx-trail-map [trail]="t" ariaLabel="Mapa do trajeto do entregador nesta entrega" />
+              <p class="jx-detail__muted">
+                Posições a cada 1 min durante a entrega{{ ativa(d) ? ', atualizando sozinho' : '' }}. Guardado por {{ t.retention_days }} dias.
+              </p>
+            </div>
+          }
+        </section>
+
+        <!-- ── Lateral ── -->
+        <div class="jx-detail__side">
+          @if (d.courier_id) {
+            <section class="jx-detail__box" aria-label="Entregador">
+              <div class="jx-detail__courier">
+                <span class="jx-detail__avatar" aria-hidden="true">{{ (d.courier_name ?? '?').charAt(0) }}</span>
+                <span class="jx-detail__courier-info">
+                  <strong>{{ d.courier_name ?? '—' }}</strong>
+                  <span class="jx-detail__muted">
+                    @if (d.courier_rating != null) {
+                      <fa-icon [icon]="iconStar" aria-hidden="true" /> <span class="jx-detail__mono">{{ d.courier_rating }}</span>
+                      ({{ d.courier_rating_count }})
+                    } @else {
+                      sem avaliações
+                    }
+                    @if (d.courier_vehicle_type) {, {{ vehicleLabel(d.courier_vehicle_type) }}}
+                    @if (d.courier_vehicle_plate) {, placa <span class="jx-detail__mono">{{ d.courier_vehicle_plate }}</span>}
+                  </span>
+                </span>
+                @if (d.state === 'FINALIZADA') {
+                  <button
+                    type="button"
+                    class="jx-detail__chipbtn"
+                    [class.jx-detail__chipbtn--on]="isFavorited()"
+                    [disabled]="favProcessing() || isBlocked()"
+                    (click)="toggleFavorite(d.courier_id!)"
+                  >
+                    {{ isFavorited() ? 'Favorito' : 'Favoritar' }}
+                  </button>
+                }
+              </div>
+              @if (d.courier_phone && ativa(d)) {
+                <div class="jx-detail__row">
+                  <a class="jx-detail__btn jx-detail__btn--primary jx-detail__grow" [href]="'tel:' + d.courier_phone">Ligar</a>
+                  <a
+                    class="jx-detail__btn jx-detail__grow"
+                    [href]="'sms:' + d.courier_phone"
+                    >Mensagem</a
+                  >
+                </div>
+              } @else {
+                <span class="jx-detail__muted">
+                  Telefone <span class="jx-detail__mono">{{ fmtPhone(d.courier_phone) }}</span>
+                  · {{ d.courier_total_deliveries ?? 0 }} entregas na plataforma
+                </span>
+              }
+              @if (d.state === 'FINALIZADA') {
+                <button
+                  type="button"
+                  class="jx-detail__link"
+                  [disabled]="blockProcessing() || isFavorited()"
+                  (click)="toggleBlock(d.courier_id!)"
+                >
+                  <fa-icon [icon]="iconBan" aria-hidden="true" /> {{ isBlocked() ? 'Bloqueado' : 'Bloquear este entregador' }}
+                </button>
+              }
+            </section>
+
+            <section class="jx-detail__box" aria-label="Conversa">
+              <h2 class="jx-detail__h2">Conversa</h2>
+              @if (recados().length) {
+                <ul class="jx-detail__chat">
+                  @for (r of recados(); track r.id) {
+                    <li [class.jx-detail__msg--eu]="r.author === 'loja'">
+                      {{ r.text }} <span class="jx-detail__muted jx-detail__mono">{{ hora(r.sent_at) }}</span>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="jx-detail__muted">Nenhum recado ainda.</p>
+              }
+              @if (podeConversar(d)) {
+                <div class="jx-detail__chips">
+                  @for (r of rapidos; track r) {
+                    <button type="button" class="jx-detail__chipbtn" [disabled]="enviando()" (click)="enviarRecado(d, r)">{{ r }}</button>
+                  }
+                </div>
+                <form class="jx-detail__row" (submit)="$event.preventDefault(); enviarRecado(d, recadoTexto)">
+                  <label class="jx-detail__sr" for="recado">Escrever um recado</label>
+                  <input
+                    id="recado"
+                    class="jx-detail__input"
+                    name="recado"
+                    maxlength="200"
+                    placeholder="Escrever um recado"
+                    [(ngModel)]="recadoTexto"
+                  />
+                  <button type="submit" class="jx-detail__btn" [disabled]="enviando() || !recadoTexto.trim()">Enviar</button>
+                </form>
+                @if (erroRecado()) {
+                  <p class="jx-detail__erro" role="alert">{{ erroRecado() }}</p>
+                }
+              } @else {
+                <p class="jx-detail__muted">Os recados rápidos ficam disponíveis enquanto o entregador está a caminho.</p>
+              }
+            </section>
+          }
+
+          <section class="jx-detail__box" aria-label="Comprovação">
+            <h2 class="jx-detail__h2">Comprovação</h2>
+            <div class="jx-detail__prova">
+              <div class="jx-detail__foto" [class.jx-detail__foto--ok]="linha()?.coleta?.foto">
+                {{ linha()?.coleta?.foto ? 'foto da coleta ok' : 'foto da coleta, pendente' }}
+              </div>
+              <div class="jx-detail__foto" [class.jx-detail__foto--ok]="linha()?.entrega?.foto">
+                {{ linha()?.entrega?.foto ? 'foto da entrega ok' : 'foto da entrega, pendente' }}
+              </div>
+            </div>
+            <ul class="jx-detail__facts">
+              @if (linha()?.coleta?.gps_distancia_m != null) {
+                <li>GPS na coleta: <span class="jx-detail__mono">{{ linha()!.coleta!.gps_distancia_m }} m</span> da loja</li>
+              }
+              @if (linha()?.entrega?.gps_distancia_m != null) {
+                <li>GPS na entrega: <span class="jx-detail__mono">{{ linha()!.entrega!.gps_distancia_m }} m</span> do destino</li>
+              }
+              @if (d.confirmation_code && (d.state === 'COLETADA' || d.state === 'ENTREGUE' || d.state === 'FINALIZADA')) {
+                <li>Código do cliente: <strong class="jx-detail__mono jx-detail__code">{{ d.confirmation_code }}</strong></li>
+              } @else if (d.proof_method === 'code' || d.proof_method === 'photo_or_code') {
+                <li class="jx-detail__muted">O código do cliente aparece aqui quando o entregador coletar.</li>
+              }
+            </ul>
+          </section>
+
+          <section class="jx-detail__box" aria-label="Valores">
+            <dl class="jx-detail__vals">
+              @if (d.price_cents != null) {
+                <dt>Frete{{ d.courier_name ? ', vai para ' + d.courier_name.split(' ')[0] : '' }}</dt>
+                <dd class="jx-detail__mono">{{ fmtCents(d.price_cents) }}</dd>
+              }
+              <dt>Taxa Jaxegô</dt>
+              <dd class="jx-detail__mono">{{ fmtCents(d.fee_cents) }}</dd>
+            </dl>
+            @if (d.state === 'FINALIZADA' || d.state === 'ENTREGUE') {
+              <p class="jx-detail__muted">Ao finalizar você avalia a entrega de 1 a 5.</p>
+            }
+          </section>
+
+          @if (d.items_description || (d.items_quantity && d.items_quantity > 1) || d.notes || packageLabel(d) || d.dropoff_complement || d.dropoff_reference) {
+            <section class="jx-detail__box" aria-label="Itens e observações">
+              <h2 class="jx-detail__h2">Pedido</h2>
+              <dl class="jx-detail__vals">
+                @if (d.recipient_name) {
+                  <dt>Quem recebe</dt>
+                  <dd>{{ d.recipient_name }} · <span class="jx-detail__mono">{{ fmtPhone(d.recipient_phone) }}</span></dd>
+                }
+                @if (d.dropoff_complement) {
+                  <dt>Complemento</dt>
+                  <dd>{{ d.dropoff_complement }}</dd>
+                }
+                @if (d.dropoff_reference) {
+                  <dt>Referência</dt>
+                  <dd>{{ d.dropoff_reference }}</dd>
+                }
+                @if (d.items_description) {
+                  <dt>Itens</dt>
+                  <dd>{{ d.items_description }}</dd>
+                }
+                @if (d.items_quantity && d.items_quantity > 1) {
+                  <dt>Quantidade</dt>
+                  <dd>{{ d.items_quantity }}</dd>
+                }
+                @if (packageLabel(d)) {
+                  <dt>Pacote</dt>
+                  <dd>{{ packageLabel(d) }}</dd>
+                }
+                @if (d.notes) {
+                  <dt>Observações</dt>
+                  <dd>{{ d.notes }}</dd>
+                }
+                @if (d.team_names && d.team_names.length) {
+                  <dt>Equipes acionadas</dt>
+                  <dd>{{ d.team_names.join(', ') }}</dd>
+                }
+              </dl>
+            </section>
+          }
+
+          @if (d.state === 'FINALIZADA') {
+            <section class="jx-detail__box" aria-label="Avaliação">
+              @if (!rated()) {
+                <h2 class="jx-detail__h2">Avaliar entregador</h2>
+                <div class="jx-detail__stars" role="group" aria-label="Nota de 1 a 5">
+                  @for (s of [1, 2, 3, 4, 5]; track s) {
+                    <button
+                      type="button"
+                      class="jx-detail__star"
+                      [class.jx-detail__star--on]="s <= selectedStars()"
+                      (click)="selectedStars.set(s)"
+                      [attr.aria-label]="s + ' estrela' + (s > 1 ? 's' : '')"
+                      [attr.aria-pressed]="s === selectedStars()"
+                    >★</button>
+                  }
+                </div>
+                <textarea
+                  class="jx-detail__input jx-detail__textarea"
+                  [(ngModel)]="ratingComment"
+                  placeholder="Comentário (opcional)"
+                  aria-label="Comentário da avaliação"
+                  maxlength="500"
+                  rows="2"
+                ></textarea>
+                <button
+                  type="button"
+                  class="jx-detail__btn jx-detail__btn--primary"
+                  [disabled]="selectedStars() === 0 || ratingSubmitting()"
+                  (click)="submitRating(d)"
+                >{{ ratingSubmitting() ? 'Enviando...' : 'Enviar avaliação' }}</button>
+              } @else {
+                <h2 class="jx-detail__h2">Sua avaliação</h2>
+                <div class="jx-detail__stars">
+                  @for (s of [1, 2, 3, 4, 5]; track s) {
+                    <span class="jx-detail__star jx-detail__star--fixed" [class.jx-detail__star--on]="s <= selectedStars()">★</span>
+                  }
+                </div>
+                @if (ratingComment.trim()) {
+                  <p class="jx-detail__muted">"{{ ratingComment }}"</p>
+                }
+                @if (justRated()) {
+                  <p class="jx-detail__ok">Avaliação enviada. Obrigado!</p>
+                }
+              }
+            </section>
+          }
+        </div>
+      </div>
+    }
+  } @else if (notFound()) {
+    <p class="jx-detail__empty" role="status">Entrega não encontrada.</p>
+  } @else {
+    <p class="jx-detail__empty" role="status" aria-live="polite">Carregando…</p>
+  }
+</main>

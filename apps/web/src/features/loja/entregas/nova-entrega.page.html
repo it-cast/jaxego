@@ -1,71 +1,84 @@
-<h1 class="jx-nova__title">Nova entrega</h1>
-
-<!-- Progress indicator -->
-<div class="jx-nova__steps" aria-label="Progresso">
-  <div class="jx-nova__step" [class.jx-nova__step--active]="step() === 1" [class.jx-nova__step--done]="step() === 2">
-    <span class="jx-nova__step-num">1</span>
-    <span class="jx-nova__step-label">Dados da entrega</span>
-  </div>
-  <div class="jx-nova__step-line" [class.jx-nova__step-line--done]="step() === 2"></div>
-  <div class="jx-nova__step" [class.jx-nova__step--active]="step() === 2">
-    <span class="jx-nova__step-num">2</span>
-    <span class="jx-nova__step-label">Equipe</span>
+<div class="jx-chamar__head">
+  <h1 class="jx-chamar__title">Chamar entregador</h1>
+  <span class="jx-chamar__sp"></span>
+  <div class="jx-chamar__modes" role="group" aria-label="Quando e como">
+    <button type="button" class="jx-chamar__chip" [class.jx-chamar__chip--on]="modo() === 'agora'" [attr.aria-pressed]="modo() === 'agora'" (click)="setModo('agora')">Agora</button>
+    <button type="button" class="jx-chamar__chip" [class.jx-chamar__chip--on]="modo() === 'agendar'" [attr.aria-pressed]="modo() === 'agendar'" (click)="setModo('agendar')">Agendar horário</button>
+    <button type="button" class="jx-chamar__chip" [class.jx-chamar__chip--on]="modo() === 'paradas'" [attr.aria-pressed]="modo() === 'paradas'" (click)="setModo('paradas')">Várias paradas</button>
+    <button type="button" class="jx-chamar__chip" [attr.aria-expanded]="menuCertoAviso()" (click)="menuCertoAviso.set(!menuCertoAviso())">Importar do Menu Certo</button>
   </div>
 </div>
 
-<!-- ══ PASSO 1: Formulário ══ -->
-@if (step() === 1) {
-  <form class="jx-nova__form jx-nova__form--solo" [formGroup]="form" (submit)="$event.preventDefault()">
+@if (menuCertoAviso()) {
+  <p class="jx-chamar__note" role="status">
+    Os pedidos do Menu Certo chegam aqui sozinhos quando a loja está vinculada: a integração cria a
+    entrega e chama o entregador, sem digitar nada. Para vincular, fale com o admin da sua cidade.
+  </p>
+}
+@if (modo() === 'paradas') {
+  <p class="jx-chamar__note" role="status">
+    Várias paradas: cada endereço vira uma entrega. Depois de chamar, o formulário limpa o destino e o
+    cliente e mantém a coleta, o pacote e as equipes para a próxima parada.
+    @if (paradasCriadas().length) {
+      Já chamadas:
+      @for (id of paradasCriadas(); track id; let last = $last) {
+        <a [routerLink]="['/loja/entregas', id]">#{{ id }}</a>{{ last ? '.' : ', ' }}
+      }
+    }
+  </p>
+}
+@if (modo() === 'agendar') {
+  <div class="jx-chamar__sched">
+    <label class="jx-chamar__label" for="jx-sched">Data e hora para chamar o entregador</label>
+    <input id="jx-sched" class="jx-chamar__input jx-chamar__input--auto" type="datetime-local" [min]="scheduledAtMin" [value]="scheduledAt()" (change)="scheduledAt.set($any($event.target).value); scheduledAtError.set(null)" />
+    @if (scheduledAtError()) {
+      <p class="jx-chamar__err" role="alert">{{ scheduledAtError() }}</p>
+    }
+  </div>
+}
+@if (aviso()) {
+  <p class="jx-chamar__ok" role="status">{{ aviso() }}</p>
+}
 
-    <!-- Coleta -->
-    <fieldset class="jx-nova__section">
-      <legend>Coleta</legend>
+<div class="jx-chamar__grid">
+  <!-- ══ Formulário ══ -->
+  <form class="jx-chamar__form" [formGroup]="form" (submit)="$event.preventDefault()" aria-label="Dados da entrega">
+    <div class="jx-chamar__dest">
       <jx-field
-        label="Endereço de coleta *"
-        formControlName="pickup_address"
-        placeholder="Rua, Av., ..."
-        hint="Pré-preenchido com o endereço da sua loja. Edite se a coleta for em outro lugar."
-        [error]="fieldError('pickup_address', 'Preencha o endereço de coleta.')"
-      />
-    </fieldset>
-
-    <!-- Entrega -->
-    <fieldset class="jx-nova__section">
-      <legend>Entrega</legend>
-      <jx-field
+        class="jx-chamar__grow"
         label="Endereço de entrega *"
         formControlName="dropoff_address"
         placeholder="Rua, Av., ..."
         [error]="fieldError('dropoff_address', 'Preencha o endereço de entrega.')"
       />
-      <jx-field label="Número" formControlName="dropoff_number" inputmode="numeric" [mono]="true" />
-      <jx-field label="Complemento (opcional)" formControlName="dropoff_complement" placeholder="Apto 201, Bloco B, Fundos..." />
-      <jx-field label="Referência (opcional)" formControlName="dropoff_reference" placeholder="Próximo ao mercado, casa amarela..." />
-      <jx-field label="CEP" formControlName="cep" inputmode="numeric" [mono]="true" placeholder="00000-000" [maxlength]="9" />
-      <label class="jx-nova__select" [class.jx-nova__select--error]="!!neighborhoodError()">
-        <span>Bairro de entrega *</span>
-        <select formControlName="dropoff_neighborhood_id">
-          <option [ngValue]="null" disabled>Selecione o bairro</option>
-          @for (n of neighborhoods(); track n.id) {
-            <option [ngValue]="n.id">{{ n.name }}</option>
-          }
-        </select>
-        @if (neighborhoodError()) {
-          <p class="jx-nova__field-error">{{ neighborhoodError() }}</p>
+      <jx-field class="jx-chamar__num" label="Número" formControlName="dropoff_number" inputmode="numeric" [mono]="true" />
+    </div>
+    <label class="jx-chamar__select" [class.jx-chamar__select--error]="!!neighborhoodError()">
+      <span class="jx-chamar__label">Bairro *</span>
+      <select formControlName="dropoff_neighborhood_id">
+        <option [ngValue]="null" disabled>Selecione o bairro</option>
+        @for (n of neighborhoods(); track n.id) {
+          <option [ngValue]="n.id">{{ n.name }}</option>
         }
-      </label>
-    </fieldset>
+      </select>
+      @if (neighborhoodError()) {
+        <span class="jx-chamar__err">{{ neighborhoodError() }}</span>
+      }
+    </label>
+    @if (selectedNeighborhoodName) {
+      <span class="jx-chamar__hint">
+        Bairro {{ selectedNeighborhoodName }}{{ rotaTexto() ? ', ' + rotaTexto()!.km + ' da loja' : '' }}{{ zonaNome() ? ', zona ' + zonaNome() : '' }}
+      </span>
+    }
 
-    <!-- Destinatário -->
-    <fieldset class="jx-nova__section">
-      <legend>Destinatário</legend>
+    <div class="jx-chamar__pair">
       <jx-field
-        label="Nome do destinatário *"
+        label="Quem recebe *"
         formControlName="recipient_name"
-        [error]="fieldError('recipient_name', 'Preencha o nome do destinatário.')"
+        [error]="fieldError('recipient_name', 'Preencha o nome de quem recebe.')"
       />
       <jx-field
-        label="Telefone do destinatário *"
+        label="Telefone *"
         type="tel"
         inputmode="numeric"
         [mono]="true"
@@ -74,318 +87,258 @@
         [maxlength]="15"
         [error]="phoneError()"
       />
-    </fieldset>
+    </div>
 
-    <!-- Itens -->
-    <fieldset class="jx-nova__section">
-      <legend>Itens</legend>
-      <jx-field
-        label="O que vai ser entregue *"
-        formControlName="items_description"
-        placeholder="1 pizza grande, 1 refrigerante 2L"
-        [error]="fieldError('items_description', 'Descreva o que será entregue.')"
-      />
-      <jx-field label="Quantidade" formControlName="items_quantity" inputmode="numeric" [mono]="true" />
-      <jx-field label="Valor declarado (opcional)" inputmode="decimal" [mono]="true" placeholder="R$ 0,00" formControlName="declared_value" />
-      <div class="jx-nova__packages">
-        <span class="jx-nova__packages-label">Tamanho do pacote</span>
-        <div class="jx-nova__packages-grid">
-          @for (pkg of packageSizes; track pkg.nome) {
-            <button
-              type="button"
-              class="jx-nova__pkg-card"
-              [class.jx-nova__pkg-card--sel]="selectedPackage() === pkg.nome"
-              (click)="selectPackage(pkg)"
-            >
-              <span class="jx-nova__pkg-icon"><fa-icon [icon]="iconBox" aria-hidden="true" /></span>
-              <strong class="jx-nova__pkg-name">{{ pkg.nome }}</strong>
-              <span class="jx-nova__pkg-desc">{{ pkg.descricao }}</span>
-              <span class="jx-nova__pkg-dims">{{ pkg.comprimentoCm }}×{{ pkg.larguraCm }}×{{ pkg.alturaCm }}cm · até {{ pkg.pesoMaximoKg }}kg</span>
-            </button>
-          }
-        </div>
-      </div>
-      <div class="jx-nova__image-field">
-        <span class="jx-nova__packages-label">Foto do produto (opcional)</span>
-        @if (imagePreview()) {
-          <div class="jx-nova__image-preview">
-            <button type="button" class="jx-nova__image-thumb" (click)="lightboxUrl.set(imagePreview())">
-              <img [src]="imagePreview()" alt="Produto" />
-            </button>
-            <button type="button" class="jx-nova__image-remove" (click)="removeImage()">
-              <fa-icon [icon]="iconXmark" aria-hidden="true" /> Remover
-            </button>
-          </div>
-        } @else {
-          <div class="jx-nova__image-options">
-            <label class="jx-nova__image-upload">
-              <fa-icon [icon]="iconBox" aria-hidden="true" /><span>Selecionar da galeria</span>
-              <input type="file" accept="image/*" (change)="onImageSelect($event)" hidden />
-            </label>
-            <label class="jx-nova__image-upload">
-              <fa-icon [icon]="iconCamera" aria-hidden="true" /><span>Tirar foto</span>
-              <input type="file" accept="image/*" capture="environment" (change)="onImageSelect($event)" hidden />
-            </label>
-          </div>
+    <jx-field
+      label="O que vai ser entregue *"
+      formControlName="items_description"
+      placeholder="1 pizza grande, 1 refrigerante 2L"
+      [error]="fieldError('items_description', 'Descreva o que será entregue.')"
+    />
+
+    <fieldset class="jx-chamar__fs">
+      <legend class="jx-chamar__label">Pacote</legend>
+      <div class="jx-chamar__chips">
+        @for (pkg of packageSizes; track pkg.nome) {
+          <button
+            type="button"
+            class="jx-chamar__chip"
+            [class.jx-chamar__chip--on]="selectedPackage() === pkg.nome"
+            [attr.aria-pressed]="selectedPackage() === pkg.nome"
+            [attr.title]="pkg.descricao"
+            (click)="setPacote(pkg.nome)"
+          >{{ pkg.nome }}, até {{ pkg.pesoMaximoKg }} kg</button>
         }
+        <button type="button" class="jx-chamar__chip" [class.jx-chamar__chip--on]="medidasExatas()" [attr.aria-pressed]="medidasExatas()" (click)="abrirMedidas()">Medidas exatas</button>
       </div>
-      <jx-field label="Observações para o entregador (opcional)" formControlName="notes" placeholder="Cuidado, não virar a caixa" />
+      @if (medidasExatas()) {
+        <div class="jx-chamar__dims">
+          <jx-field label="Peso (kg)" formControlName="weight_kg" inputmode="decimal" [mono]="true" />
+          <jx-field label="Comprimento (cm)" formControlName="length_cm" inputmode="numeric" [mono]="true" />
+          <jx-field label="Largura (cm)" formControlName="width_cm" inputmode="numeric" [mono]="true" />
+          <jx-field label="Altura (cm)" formControlName="height_cm" inputmode="numeric" [mono]="true" />
+        </div>
+      }
     </fieldset>
 
-    <!-- Comprovação -->
-    <fieldset class="jx-nova__section">
-      <legend>Comprovação</legend>
-      <label class="jx-nova__select">
-        <span>Tipo de comprovação</span>
-        <select formControlName="proof_method">
-          <option value="none">Sem comprovação</option>
-          <option value="photo">Foto na entrega</option>
-          <option value="photo_reference">Foto + nº do pedido</option>
-        </select>
-      </label>
+    <fieldset class="jx-chamar__fs">
+      <legend class="jx-chamar__label">Como o cliente paga o pedido</legend>
+      <div class="jx-chamar__chips">
+        <button type="button" class="jx-chamar__chip" [class.jx-chamar__chip--on]="!cobra()" [attr.aria-pressed]="!cobra()" (click)="setReceipt('ja_pago')">Já está pago</button>
+        <button type="button" class="jx-chamar__chip" [class.jx-chamar__chip--on]="cobra()" [attr.aria-pressed]="cobra()" (click)="cobra() || setReceipt('dinheiro')">Entregador cobra</button>
+      </div>
+      @if (cobra()) {
+        <div class="jx-chamar__pair">
+          <jx-field label="Valor a cobrar" inputmode="decimal" [mono]="true" placeholder="R$ 0,00" formControlName="declared_value" />
+          <label class="jx-chamar__select">
+            <span class="jx-chamar__label">Como</span>
+            <select formControlName="receipt_method">
+              <option value="dinheiro">Dinheiro</option>
+              <option value="maquina_loja">Máquina da loja</option>
+              <option value="aplicativo">Pix ou aplicativo</option>
+            </select>
+          </label>
+        </div>
+        <span class="jx-chamar__hint">O entregador confirma o recebimento ao finalizar.</span>
+      }
+    </fieldset>
+
+    <fieldset class="jx-chamar__fs">
+      <legend class="jx-chamar__label">Comprovação da entrega</legend>
+      <div class="jx-chamar__chips">
+        <button type="button" class="jx-chamar__chip" [class.jx-chamar__chip--on]="proofMethod() === 'photo'" [attr.aria-pressed]="proofMethod() === 'photo'" (click)="setProof('photo')">Foto</button>
+        <button type="button" class="jx-chamar__chip" [class.jx-chamar__chip--on]="proofMethod() === 'code'" [attr.aria-pressed]="proofMethod() === 'code'" (click)="setProof('code')">Código do cliente</button>
+        <button type="button" class="jx-chamar__chip" [class.jx-chamar__chip--on]="proofMethod() === 'photo_reference'" [attr.aria-pressed]="proofMethod() === 'photo_reference'" (click)="setProof('photo_reference')">Foto + nº do pedido</button>
+        <button type="button" class="jx-chamar__chip" [class.jx-chamar__chip--on]="proofMethod() === 'none'" [attr.aria-pressed]="proofMethod() === 'none'" (click)="setProof('none')">Sem comprovação</button>
+      </div>
+      @if (proofMethod() === 'code') {
+        <span class="jx-chamar__hint">O cliente recebe um código de 4 dígitos no rastreio e diz ao entregador na porta.</span>
+      }
       @if (proofMethod() === 'photo_reference') {
         <jx-field label="Nº do pedido" formControlName="reference_number" [mono]="true" placeholder="2851" />
       }
     </fieldset>
 
-    <!-- Recebimento -->
-    <fieldset class="jx-nova__section">
-      <legend>Recebimento</legend>
-      <label class="jx-nova__select">
-        <span>Como o cliente vai pagar</span>
-        <select formControlName="receipt_method">
-          <option value="dinheiro">Dinheiro</option>
-          <option value="maquina_loja">Máquina da loja</option>
-          <option value="aplicativo">Aplicativo</option>
-          <option value="ja_pago">Já pago (não receber)</option>
-        </select>
-      </label>
-    </fieldset>
+    <jx-field label="Recado para o entregador" formControlName="notes" placeholder="Ex.: interfone quebrado, ligar ao chegar" />
 
-    <!-- Quando -->
-    <fieldset class="jx-nova__section">
-      <legend>Quando</legend>
-      <div class="jx-nova__radios jx-nova__radios--2col">
-        <label class="jx-nova__radio" [class.jx-nova__radio--sel]="deliveryMode() === 'immediate'">
-          <input type="radio" name="delivery_mode" value="immediate" [checked]="deliveryMode() === 'immediate'" (change)="setDeliveryMode('immediate')" />
-          <span><strong>Imediata</strong><small>Chamar entregador agora</small></span>
-        </label>
-        <label class="jx-nova__radio" [class.jx-nova__radio--sel]="deliveryMode() === 'scheduled'">
-          <input type="radio" name="delivery_mode" value="scheduled" [checked]="deliveryMode() === 'scheduled'" (change)="setDeliveryMode('scheduled')" />
-          <span><strong>Agendada</strong><small>Escolher data e hora</small></span>
-        </label>
-      </div>
-      @if (deliveryMode() === 'scheduled') {
-        <label class="jx-nova__select">
-          <span>Data e hora do despacho</span>
-          <input class="jx-nova__datetime" type="datetime-local" [min]="scheduledAtMin" [value]="scheduledAt()" (change)="scheduledAt.set($any($event.target).value); scheduledAtError.set(null)" />
-        </label>
-        @if (scheduledAtError()) {
-          <p class="jx-nova__sched-err" role="alert">{{ scheduledAtError() }}</p>
-        }
-      }
-    </fieldset>
-
-    @if (resolveError()) {
-      <jx-error-state [message]="resolveError()!" retryLabel="Tentar de novo" (retry)="advanceToStep2()" />
-    }
-
-    <button
-      type="button"
-      class="jx-nova__cta"
-      [disabled]="resolving()"
-      [attr.aria-busy]="resolving() ? 'true' : null"
-      (click)="advanceToStep2()"
-    >
-      {{ resolving() ? 'Verificando cobertura...' : 'Avançar — escolher equipe' }}
+    <button type="button" class="jx-chamar__more" [attr.aria-expanded]="maisDetalhes()" (click)="maisDetalhes.set(!maisDetalhes())">
+      {{ maisDetalhes() ? 'Menos detalhes' : 'Mais detalhes: coleta, complemento, CEP, foto do produto' }}
     </button>
-  </form>
-}
-
-<!-- ══ PASSO 2: Equipe ══ -->
-@if (step() === 2) {
-  <div class="jx-nova__step2">
-
-    <!-- Resumo da entrega -->
-    <div class="jx-nova__summary">
-      <div class="jx-nova__summary-row">
-        <span class="jx-nova__summary-label">Endereço</span>
-        <span class="jx-nova__summary-value">
-          {{ form.controls.dropoff_address.value }}{{ form.controls.dropoff_number.value ? ', ' + form.controls.dropoff_number.value : '' }}
-        </span>
-      </div>
-      <div class="jx-nova__summary-row">
-        <span class="jx-nova__summary-label">Bairro</span>
-        <span class="jx-nova__summary-value">{{ selectedNeighborhoodName }}</span>
-      </div>
-      <div class="jx-nova__summary-row">
-        <span class="jx-nova__summary-label">Destinatário</span>
-        <span class="jx-nova__summary-value">{{ form.controls.recipient_name.value }}</span>
-      </div>
-      @if (zonaNome()) {
-        <div class="jx-nova__summary-row">
-          <span class="jx-nova__summary-label">Zona identificada</span>
-          <span class="jx-nova__summary-value jx-nova__summary-value--zona">{{ zonaNome() }}</span>
+    @if (maisDetalhes()) {
+      <div class="jx-chamar__extra">
+        <jx-field
+          label="Endereço de coleta *"
+          formControlName="pickup_address"
+          hint="Pré-preenchido com o endereço da loja. Edite se a coleta for em outro lugar."
+          [error]="fieldError('pickup_address', 'Preencha o endereço de coleta.')"
+        />
+        <div class="jx-chamar__pair">
+          <jx-field label="Complemento" formControlName="dropoff_complement" placeholder="Apto 201, Bloco B" />
+          <jx-field label="CEP" formControlName="cep" inputmode="numeric" [mono]="true" placeholder="00000-000" [maxlength]="9" />
         </div>
-      } @else {
-        <div class="jx-nova__summary-row">
-          <span class="jx-nova__summary-label">Zona</span>
-          <span class="jx-nova__summary-value jx-nova__summary-value--muted">Não identificada — exibindo todas as equipes</span>
-        </div>
-      }
-    </div>
-
-    <!-- Seleção de equipes -->
-    <div class="jx-nova__teams-wrap">
-      <h2 class="jx-nova__teams-title">Selecione a equipe</h2>
-      <p class="jx-nova__teams-hint">
-        @if (zonaNome()) {
-          Equipes com entregadores ativos na zona <strong>{{ zonaNome() }}</strong>. Selecione ao menos uma.
-        } @else {
-          Selecione ao menos uma equipe para enviar a entrega.
-        }
-      </p>
-
-      @if (allTeamsEmpty()) {
-        <p class="jx-nova__teams-empty">
-          @if (zonaNome()) {
-            Nenhuma equipe com entregadores disponíveis para a zona <strong>{{ zonaNome() }}</strong> no momento.
+        <jx-field label="Referência" formControlName="dropoff_reference" placeholder="Próximo ao mercado, casa amarela" />
+        <jx-field label="Quantidade de volumes" formControlName="items_quantity" inputmode="numeric" [mono]="true" />
+        <div class="jx-chamar__image">
+          <span class="jx-chamar__label">Foto do produto</span>
+          @if (imagePreview()) {
+            <div class="jx-chamar__chips">
+              <button type="button" class="jx-chamar__thumb" (click)="lightboxUrl.set(imagePreview())">
+                <img [src]="imagePreview()" alt="Foto do produto" />
+              </button>
+              <button type="button" class="jx-chamar__chip" (click)="removeImage()">
+                <fa-icon [icon]="iconXmark" aria-hidden="true" /> Remover
+              </button>
+            </div>
           } @else {
-            Nenhuma equipe com entregadores online no momento.
-          }
-        </p>
-      }
-
-      @for (team of teamsOnline(); track team.id) {
-        @if (team.couriers.length === 0) {
-          <!-- skip teams with no online couriers -->
-        } @else {
-        <div class="jx-nova__team-card" [class.jx-nova__team-card--open]="openTeamId() === team.id" [class.jx-nova__team-card--selected]="isTeamSelected(team.id)">
-          <button type="button" class="jx-nova__team-header" (click)="toggleTeam(team.id)">
-            <label class="jx-nova__team-check" (click)="$event.stopPropagation()">
-              <input type="checkbox" [checked]="isTeamSelected(team.id)" (change)="toggleTeamSelection(team.id)" />
-            </label>
-            <span class="jx-nova__team-name">{{ team.name }}</span>
-            <span class="jx-nova__team-count">{{ team.couriers.length }} online</span>
-            <span class="jx-nova__team-chevron">{{ openTeamId() === team.id ? '▾' : '›' }}</span>
-          </button>
-          @if (openTeamId() === team.id) {
-            <div class="jx-nova__team-body">
-              @if (team.couriers.length === 0) {
-                <p class="jx-nova__team-none">Nenhum entregador online nesta equipe.</p>
-              }
-              @for (c of team.couriers; track c.id) {
-                <div class="jx-nova__courier-row">
-                  <div class="jx-nova__courier-avatar">{{ c.full_name.charAt(0) }}</div>
-                  <div class="jx-nova__courier-info">
-                    <span class="jx-nova__courier-name">{{ c.full_name }}</span>
-                    <span class="jx-nova__courier-meta">
-                      {{ c.avg_stars > 0 ? c.avg_stars + ' ★' : 'Sem avaliação' }}
-                      @if (c.price_cents != null) {
-                        · R$ {{ (c.price_cents / 100).toFixed(2).replace('.', ',') }}
-                      }
-                    </span>
-                  </div>
-                </div>
-              }
+            <div class="jx-chamar__chips">
+              <label class="jx-chamar__chip">
+                <fa-icon [icon]="iconBox" aria-hidden="true" /> Da galeria
+                <input type="file" accept="image/*" (change)="onImageSelect($event)" hidden />
+              </label>
+              <label class="jx-chamar__chip">
+                <fa-icon [icon]="iconCamera" aria-hidden="true" /> Tirar foto
+                <input type="file" accept="image/*" capture="environment" (change)="onImageSelect($event)" hidden />
+              </label>
             </div>
           }
         </div>
-        }
-      }
-    </div>
-
-    @if (outOfArea()) {
-      <div role="alert" class="jx-nova__e1">
-        Endereço fora da nossa área de cobertura. Confira o bairro.
       </div>
     }
 
+    <button type="button" class="jx-chamar__repeat" [disabled]="repetindo()" (click)="repetirUltima()">
+      Repetir a última entrega <kbd class="jx-chamar__kbd">R</kbd>
+    </button>
+  </form>
+
+  <!-- ══ Mapa ══ -->
+  <jx-balcao-map class="jx-chamar__map" [pins]="pins()" ariaLabel="Mapa da coleta até o destino">
+    @if (rotaTexto(); as r) {
+      <div class="jx-chamar__routebox">
+        <strong class="jx-chamar__mono">{{ r.km }}</strong>
+        <span>{{ r.tempo }}</span>
+      </div>
+    } @else if (!pins().length) {
+      <div class="jx-chamar__routebox">
+        <span>O mapa aparece quando o endereço e o bairro estiverem preenchidos.</span>
+      </div>
+    }
+  </jx-balcao-map>
+
+  <!-- ══ Quem atende ══ -->
+  <section class="jx-chamar__side" aria-labelledby="jx-quem-t">
+    <h2 id="jx-quem-t" class="jx-chamar__h2">Quem atende agora</h2>
+    @if (!teamsResolved()) {
+      <p class="jx-chamar__muted">
+        {{ resolving() ? 'Procurando quem atende este endereço…' : 'Preencha o endereço e o bairro para ver os entregadores online e o preço de cada um.' }}
+      </p>
+    } @else {
+      <p class="jx-chamar__muted">
+        Cada entregador define o próprio preço{{ selectedNeighborhoodName ? ' para ' + selectedNeighborhoodName : '' }}. O frete vai inteiro para ele.
+      </p>
+
+      <fieldset class="jx-chamar__fs">
+        <legend class="jx-chamar__label">Como despachar</legend>
+        <label class="jx-chamar__radio" [class.jx-chamar__radio--on]="comoDespachar() === 'cascata'">
+          <input type="radio" name="despacho" [checked]="comoDespachar() === 'cascata'" (change)="setComoDespachar('cascata')" />
+          <span><strong>Em cascata</strong><small>Favoritos primeiro, depois pela nota. Todas as equipes com gente online.</small></span>
+        </label>
+        <label class="jx-chamar__radio" [class.jx-chamar__radio--on]="comoDespachar() === 'escolher'">
+          <input type="radio" name="despacho" [checked]="comoDespachar() === 'escolher'" (change)="setComoDespachar('escolher')" />
+          <span><strong>Escolher equipe</strong><small>A oferta vai só para as equipes que você marcar.</small></span>
+        </label>
+      </fieldset>
+
+      @if (comoDespachar() === 'escolher') {
+        <div class="jx-chamar__teams">
+          @for (team of teamsOnline(); track team.id) {
+            @if (team.couriers.length) {
+              <label class="jx-chamar__team">
+                <input type="checkbox" [checked]="isTeamSelected(team.id)" (change)="toggleTeamSelection(team.id)" />
+                <span>{{ team.name }}</span>
+                <span class="jx-chamar__muted">{{ team.couriers.length }} online</span>
+              </label>
+            }
+          }
+        </div>
+      }
+
+      @for (c of quemAtende().slice(0, 6); track c.id) {
+        <div class="jx-chamar__courier" [class.jx-chamar__courier--off]="!isTeamSelected(c.teamId)">
+          <span class="jx-chamar__courier-info">
+            <span><strong>{{ c.nome }}</strong> @if (c.favorito) {<span class="jx-chamar__muted">favorito</span>}</span>
+            <span class="jx-chamar__muted">{{ c.stars > 0 ? c.stars + ' ★' : 'sem avaliação' }}, {{ c.equipe }}</span>
+          </span>
+          <span class="jx-chamar__mono jx-chamar__strong">{{ c.price != null ? 'R$ ' + formatBrl(c.price) : '—' }}</span>
+        </div>
+      } @empty {
+        <p class="jx-chamar__muted">
+          Nenhum entregador online{{ zonaNome() ? ' para a zona ' + zonaNome() : '' }} agora. Agende ou tente em alguns minutos.
+        </p>
+      }
+    }
+
+    @if (resolveError()) {
+      <jx-error-state [message]="resolveError()!" retryLabel="Tentar de novo" (retry)="resolveDestino()" />
+    }
+    @if (outOfArea()) {
+      <p role="alert" class="jx-chamar__err">Endereço fora da área de cobertura. Confira o bairro.</p>
+    }
     @if (submitError()) {
       <jx-error-state [message]="submitError()!" retryLabel="Tentar de novo" (retry)="submit()" />
     }
 
-    @if (deliveryMode() === 'immediate' && totalPixCents() > 0) {
-      <div class="jx-nova__max-price">
-        <div class="jx-nova__max-price-row">
-          <span>Corrida (máx. estimado)</span>
-          <span>R$ {{ formatBrl(maxPriceCents()) }}</span>
-        </div>
-        @if (planTaxaPixCents() > 0) {
-          <div class="jx-nova__max-price-row jx-nova__max-price-row--sub">
-            <span>Taxa PIX</span>
-            <span>R$ {{ formatBrl(planTaxaPixCents()) }}</span>
-          </div>
-        }
-        @if (planTaxaServicoCents() > 0) {
-          <div class="jx-nova__max-price-row jx-nova__max-price-row--sub">
-            <span>Taxa de serviço</span>
-            <span>R$ {{ formatBrl(planTaxaServicoCents()) }}</span>
-          </div>
-        }
-        <div class="jx-nova__max-price-row jx-nova__max-price-row--total">
-          <span>Total a pagar via PIX</span>
-          <strong>R$ {{ formatBrl(totalPixCents()) }}</strong>
-        </div>
+    <div class="jx-chamar__summary">
+      @if (medianaCents() != null) {
+        <div class="jx-chamar__line"><span class="jx-chamar__muted">Frete estimado (mediana)</span><span class="jx-chamar__mono">R$ {{ formatBrl(medianaCents()!) }}</span></div>
+      }
+      @if (planTaxaServicoCents() > 0) {
+        <div class="jx-chamar__line"><span class="jx-chamar__muted">Taxa de serviço Jaxegô</span><span class="jx-chamar__mono">R$ {{ formatBrl(planTaxaServicoCents()) }}</span></div>
+      }
+      @if (deliveryMode() === 'immediate' && planTaxaPixCents() > 0) {
+        <div class="jx-chamar__line"><span class="jx-chamar__muted">Taxa Pix</span><span class="jx-chamar__mono">R$ {{ formatBrl(planTaxaPixCents()) }}</span></div>
+      }
+      @if (deliveryMode() === 'immediate' && totalPixCents() > 0) {
+        <div class="jx-chamar__line jx-chamar__line--total"><span>Você paga até</span><span class="jx-chamar__mono">R$ {{ formatBrl(totalPixCents()) }}</span></div>
 
         @if (availableCreditCents() > 0) {
-          <div class="jx-nova__credit">
-            <div class="jx-nova__credit-head">
+          <div class="jx-chamar__credit">
+            <div class="jx-chamar__line">
               <span>Saldo disponível: <strong>R$ {{ formatBrl(availableCreditCents()) }}</strong></span>
-              <button type="button" class="jx-nova__credit-use" (click)="useMaxCredit()">Usar tudo</button>
+              <button type="button" class="jx-chamar__linkbtn" (click)="useMaxCredit()">Usar tudo</button>
             </div>
-            <label class="jx-nova__credit-label" for="credit-input">Quer usar saldo como desconto?</label>
-            <div class="jx-nova__credit-input-wrap">
-              <input
-                id="credit-input"
-                class="jx-nova__credit-input"
-                inputmode="decimal"
-                placeholder="R$ 0,00"
-                [value]="creditInput()"
-                (input)="onCreditInput($any($event.target).value)"
-              />
+            <label class="jx-chamar__label" for="credit-input">Usar saldo como desconto</label>
+            <div class="jx-chamar__line">
+              <input id="credit-input" class="jx-chamar__input" inputmode="decimal" placeholder="R$ 0,00" [value]="creditInput()" (input)="onCreditInput($any($event.target).value)" />
               @if (effectiveCreditCents() > 0) {
-                <button type="button" class="jx-nova__credit-clear" (click)="clearCredit()">Limpar</button>
+                <button type="button" class="jx-chamar__linkbtn" (click)="clearCredit()">Limpar</button>
               }
             </div>
             @if (effectiveCreditCents() > 0) {
-              <div class="jx-nova__max-price-row jx-nova__max-price-row--credit">
-                <span>Desconto do saldo</span>
-                <span>− R$ {{ formatBrl(effectiveCreditCents()) }}</span>
-              </div>
-              <div class="jx-nova__max-price-row jx-nova__max-price-row--total">
-                <span>Total após desconto</span>
-                <strong>R$ {{ formatBrl(finalTotalCents()) }}</strong>
-              </div>
+              <div class="jx-chamar__line"><span class="jx-chamar__muted">Desconto do saldo</span><span class="jx-chamar__mono">− R$ {{ formatBrl(effectiveCreditCents()) }}</span></div>
+              <div class="jx-chamar__line jx-chamar__line--total"><span>Total após desconto</span><span class="jx-chamar__mono">R$ {{ formatBrl(finalTotalCents()) }}</span></div>
             }
           </div>
         }
-
-        <span class="jx-nova__max-price-hint">Se a entrega sair mais barata, a corrida será menor.</span>
-      </div>
-    }
-
-    <div class="jx-nova__step2-actions">
-      <button type="button" class="jx-nova__back-btn" (click)="backToStep1()">
-        ← Voltar
-      </button>
+        <span class="jx-chamar__hint">Se o aceite sair mais barato, você paga menos. As taxas são fixas.</span>
+      }
       <button
         type="button"
-        class="jx-nova__cta jx-nova__cta--flex"
-        [disabled]="!canSubmit()"
+        class="jx-chamar__cta"
+        [disabled]="submitting() || resolving()"
         [attr.aria-busy]="submitting() ? 'true' : null"
         (click)="submit()"
-      >
-        {{ submitLabel() }}
-      </button>
+      >{{ submitLabel() }}</button>
+      @if (teamsResolved() && selectedTeamIds().size === 0) {
+        <span class="jx-chamar__hint">Marque ao menos uma equipe.</span>
+      }
     </div>
-  </div>
-}
+  </section>
+</div>
 
 @if (lightboxUrl()) {
-  <div class="jx-nova__lightbox" (click)="lightboxUrl.set(null)">
-    <button type="button" class="jx-nova__lightbox-close">✕</button>
-    <img [src]="lightboxUrl()" alt="Produto" (click)="$event.stopPropagation()" />
+  <div class="jx-chamar__lightbox" (click)="lightboxUrl.set(null)">
+    <button type="button" class="jx-chamar__lightbox-close" aria-label="Fechar">✕</button>
+    <img [src]="lightboxUrl()" alt="Foto do produto" (click)="$event.stopPropagation()" />
   </div>
 }
 
@@ -399,57 +352,30 @@
 }
 
 @if (showPixConfirm()) {
-  <div class="jx-nova__modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pix-confirm-title">
-    <div class="jx-nova__modal">
-      <h2 class="jx-nova__modal-title" id="pix-confirm-title">Confirmar pagamento via PIX</h2>
-
-      <table class="jx-nova__breakdown">
+  <div class="jx-chamar__backdrop" role="dialog" aria-modal="true" aria-labelledby="pix-confirm-title">
+    <div class="jx-chamar__modal">
+      <h2 class="jx-chamar__h2" id="pix-confirm-title">Confirmar pagamento via Pix</h2>
+      <table class="jx-chamar__breakdown">
         <tbody>
-          <tr>
-            <td>Corrida (máx. estimado)</td>
-            <td class="jx-nova__breakdown-val">R$ {{ formatBrl(maxPriceCents()) }}</td>
-          </tr>
+          <tr><td>Corrida (máx. estimado)</td><td class="jx-chamar__mono">R$ {{ formatBrl(maxPriceCents()) }}</td></tr>
           @if (planTaxaPixCents() > 0) {
-            <tr>
-              <td>Taxa PIX</td>
-              <td class="jx-nova__breakdown-val">R$ {{ formatBrl(planTaxaPixCents()) }}</td>
-            </tr>
+            <tr><td>Taxa Pix</td><td class="jx-chamar__mono">R$ {{ formatBrl(planTaxaPixCents()) }}</td></tr>
           }
           @if (planTaxaServicoCents() > 0) {
-            <tr>
-              <td>Taxa de serviço</td>
-              <td class="jx-nova__breakdown-val">R$ {{ formatBrl(planTaxaServicoCents()) }}</td>
-            </tr>
+            <tr><td>Taxa de serviço</td><td class="jx-chamar__mono">R$ {{ formatBrl(planTaxaServicoCents()) }}</td></tr>
           }
           @if (effectiveCreditCents() > 0) {
-            <tr>
-              <td>Subtotal</td>
-              <td class="jx-nova__breakdown-val">R$ {{ formatBrl(totalPixCents()) }}</td>
-            </tr>
-            <tr>
-              <td>Desconto do saldo</td>
-              <td class="jx-nova__breakdown-val">− R$ {{ formatBrl(effectiveCreditCents()) }}</td>
-            </tr>
+            <tr><td>Subtotal</td><td class="jx-chamar__mono">R$ {{ formatBrl(totalPixCents()) }}</td></tr>
+            <tr><td>Desconto do saldo</td><td class="jx-chamar__mono">− R$ {{ formatBrl(effectiveCreditCents()) }}</td></tr>
           }
-          <tr class="jx-nova__breakdown-total">
-            <td><strong>Total</strong></td>
-            <td class="jx-nova__breakdown-val"><strong>R$ {{ formatBrl(finalTotalCents()) }}</strong></td>
-          </tr>
+          <tr class="jx-chamar__breakdown-total"><td>Total</td><td class="jx-chamar__mono">R$ {{ formatBrl(finalTotalCents()) }}</td></tr>
         </tbody>
       </table>
-
-      <p class="jx-nova__modal-hint">
-        Se a corrida sair mais barata, o valor cobrado será menor. As taxas permanecem fixas.
-      </p>
-      <div class="jx-nova__modal-actions">
-        <button type="button" class="jx-nova__btn-secondary" (click)="cancelPixConfirm()">
-          Cancelar
-        </button>
-        <button type="button" class="jx-nova__cta" (click)="confirmPix()">
-          Confirmar e gerar PIX
-        </button>
+      <p class="jx-chamar__hint">Se a corrida sair mais barata, o valor cobrado será menor. As taxas permanecem fixas.</p>
+      <div class="jx-chamar__modal-actions">
+        <button type="button" class="jx-chamar__btn" (click)="cancelPixConfirm()">Cancelar</button>
+        <button type="button" class="jx-chamar__cta" (click)="confirmPix()">Confirmar e gerar Pix</button>
       </div>
     </div>
   </div>
 }
-
