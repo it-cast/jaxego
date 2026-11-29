@@ -60,6 +60,36 @@ export interface RevenueShare {
   effective_from: string;
 }
 
+/** Passo do preparo de uma área (layout v4, GET /v1/platform/rede). */
+export interface RedePasso {
+  chave: 'limite' | 'zonas' | 'admin' | 'pisos' | 'abrir';
+  titulo: string;
+  feito: boolean;
+  detalhe: string;
+}
+
+/** Linha da rede de áreas: números, saúde e passos (layout v4). */
+export interface RedeArea {
+  area_id: number;
+  codename: string;
+  name: string;
+  launch_status: 'live' | 'preparing';
+  launched_at: string | null;
+  admin_nome: string | null;
+  admin_convite_pendente: boolean;
+  lojas: number;
+  entregadores: number;
+  entregas_30d: number;
+  repasse_pct: number | null;
+  saude: string[];
+  zonas_sem_cobertura: unknown[];
+  passos: RedePasso[];
+  passo_atual: number;
+  centro: [number, number] | null;
+  webhook_ultima_falha: string | null;
+  webhook_entregues_30d: number;
+}
+
 /** Área (cidade) — CRUD em /v1/areas (require_platform_admin). */
 export interface Area {
   id: number;
@@ -219,6 +249,23 @@ export class PlatformAdminService {
       this.http.put<RevenueShare>(`${this.base}/areas/${areaId}/revenue-share`, {
         share_pct: sharePct,
       }),
+    );
+  }
+
+  /** Rede de áreas com saúde e passos da preparação (auditada). */
+  async rede(): Promise<RedeArea[]> {
+    return firstValueFrom(this.http.get<RedeArea[]>(`${this.base}/rede`));
+  }
+
+  /** Passo 5: abre os cadastros da área em preparação (mínimo de entregadores ativos). */
+  async abrirArea(areaId: number): Promise<void> {
+    await firstValueFrom(this.http.post(`${this.base}/areas/${areaId}/abrir`, {}));
+  }
+
+  /** Cria a área já "em preparação" (passo 1 do wizard). */
+  async createAreaEmPreparacao(body: { codename: string; name: string }): Promise<Area> {
+    return firstValueFrom(
+      this.http.post<Area>('/v1/areas', { config: {}, launch_status: 'preparing', ...body }),
     );
   }
 

@@ -40,6 +40,7 @@ async def find_zona_id(
             select(Zona).where(
                 Zona.area_id == area_id,
                 Zona.boundary.is_not(None),
+                Zona.archived_at.is_(None),
             )
         )).scalars().all()
     )

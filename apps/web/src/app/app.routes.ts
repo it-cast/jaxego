@@ -163,11 +163,19 @@ export const adminRoutes: Routes = [
         (m) => m.AdminShellComponent
       ),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'inicio' },
+      { path: '', pathMatch: 'full', redirectTo: 'torre' },
+      { path: 'inicio', pathMatch: 'full', redirectTo: 'torre' },
       {
-        path: 'inicio',
+        path: 'torre',
+        title: 'Torre de controle · Jaxegô',
         loadComponent: () =>
-          import('../features/admin/inicio.page').then((m) => m.AdminInicioPage),
+          import('../features/admin/torre/torre.page').then((m) => m.AdminTorrePage),
+      },
+      {
+        path: 'pessoas',
+        title: 'Pessoas e disputas · Jaxegô',
+        loadComponent: () =>
+          import('../features/admin/pessoas/pessoas.page').then((m) => m.AdminPessoasPage),
       },
       {
         path: 'entregas',
@@ -184,6 +192,15 @@ export const adminRoutes: Routes = [
       },
       {
         path: 'zonas',
+        title: 'Zonas e pisos · Jaxegô',
+        loadComponent: () =>
+          import('../features/admin/zonas/zonas-pisos.page').then(
+            (m) => m.AdminZonasPisosPage
+          ),
+      },
+      {
+        path: 'zonas/editar',
+        title: 'Desenhar zonas · Jaxegô',
         loadComponent: () =>
           import('../features/admin/zonas/zonas.page').then(
             (m) => m.ZonasPage
@@ -254,7 +271,13 @@ export const plataformaRoutes: Routes = [
         (m) => m.PlataformaShellComponent,
       ),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'visao-geral' },
+      { path: '', pathMatch: 'full', redirectTo: 'rede' },
+      {
+        path: 'rede',
+        title: 'Rede de áreas · Jaxegô',
+        loadComponent: () =>
+          import('../features/admin-plataforma/rede.page').then((m) => m.PlataformaRedePage),
+      },
       {
         path: 'visao-geral',
         loadComponent: () =>

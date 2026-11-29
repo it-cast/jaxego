@@ -131,6 +131,7 @@ async def decide_dispute(
     dispute.decided_by = actor_id
     dispute.adjustment_cents = adjustment
     dispute.status = "resolved"
+    dispute.stage = "decidida"  # quadro do admin (layout v4, migration 0054)
     await session.flush()
 
     await write_audit(

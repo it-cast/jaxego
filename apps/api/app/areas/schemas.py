@@ -16,6 +16,8 @@ class AreaCreate(BaseModel):
     codename: str = Field(min_length=2, max_length=64)
     name: str = Field(min_length=2, max_length=160)
     config: dict = Field(default_factory=dict)
+    # Layout v4: área nasce "em preparação" e só abre cadastros no passo 5.
+    launch_status: Literal["live", "preparing"] = "live"
 
 
 class AreaUpdate(BaseModel):
@@ -38,6 +40,8 @@ class AreaRead(BaseModel):
     config: dict
     deleted_at: datetime | None
     created_at: datetime
+    launch_status: str = "live"
+    launched_at: datetime | None = None
 
 
 class ZonaCreate(BaseModel):
@@ -56,6 +60,8 @@ class ZonaUpdate(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=160)
     boundary: dict | None = None
+    # Layout v4: piso do frete da zona, em centavos. 0 limpa (sem piso próprio).
+    piso_cents: int | None = Field(default=None, ge=0, le=100_000)
 
 
 class ZonaRead(BaseModel):
@@ -68,6 +74,8 @@ class ZonaRead(BaseModel):
     name: str
     boundary: dict | None
     created_at: datetime
+    piso_cents: int | None = None
+    archived_at: datetime | None = None
 
 
 class AreaAdminAssignBody(BaseModel):
