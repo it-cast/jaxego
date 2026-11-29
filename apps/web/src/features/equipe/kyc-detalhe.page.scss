@@ -186,3 +186,92 @@
   cursor: default;
   box-shadow: 0 4px 30px rgba(0, 0, 0, 0.4);
 }
+
+// Fila de cadastros (layout v4): J/K trocam de cadastro
+.jx-kyc-fila {
+  grid-column: 2;
+  grid-row: 2 / span 4;
+  align-self: start;
+  border: 1px solid var(--border);
+  border-radius: var(--jx-radius-lg);
+  background: var(--surface-elevated);
+  padding: var(--jx-space-3);
+}
+
+.jx-kyc-fila__title {
+  margin: 0 0 var(--jx-space-2);
+  font-size: var(--jx-text-sm);
+  font-weight: var(--jx-weight-semibold);
+  color: var(--text);
+}
+
+.jx-kyc-fila__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--jx-space-1);
+}
+
+.jx-kyc-fila__item {
+  display: flex;
+  flex-direction: column;
+  min-height: 44px;
+  padding: var(--jx-space-2);
+  border-radius: var(--jx-radius-md);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.jx-kyc-fila__item:hover { background: var(--surface-sunken); }
+.jx-kyc-fila__item:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.jx-kyc-fila__item--on { background: var(--surface-sunken); font-weight: var(--jx-weight-semibold); }
+.jx-kyc-fila__sub { font-size: var(--jx-text-xs); color: var(--text-muted); font-weight: normal; }
+
+.jx-kyc-fila__keys {
+  margin: var(--jx-space-2) 0 0;
+  font-size: var(--jx-text-xs);
+  color: var(--text-muted);
+
+  kbd {
+    font-family: var(--jx-font-mono);
+    border: 1px solid var(--border);
+    border-radius: var(--jx-radius-sm);
+    padding: 0 var(--jx-space-1);
+    background: var(--surface);
+  }
+}
+
+.jx-lightbox__bar {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  gap: var(--jx-space-2);
+}
+
+.jx-lightbox__btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--jx-space-3);
+  background: rgba(255, 255, 255, 0.15);
+  border: none;
+  border-radius: var(--jx-radius-md);
+  color: var(--on-media);
+  cursor: pointer;
+}
+
+.jx-lightbox__btn:hover { background: rgba(255, 255, 255, 0.3); }
+.jx-lightbox__img { transition: transform var(--jx-duration-fast, 150ms); }
+
+.jx-lightbox__fundo {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.jx-lightbox__img { position: relative; pointer-events: none; }
+.jx-lightbox__bar { z-index: 1; }

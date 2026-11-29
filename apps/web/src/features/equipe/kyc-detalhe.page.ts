@@ -1,18 +1,21 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  HostListener,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   KycReviewRowComponent,
   type ReviewDecision,
   type ReviewStatus,
 } from '../admin/kyc/review-row.component';
-import { EquipeKycService, type CourierDetail } from './equipe-kyc.service';
+import { EquipeKycService, type CourierDetail, type CourierListItem } from './equipe-kyc.service';
 
 interface ReviewItem {
   documentId: number;
@@ -58,6 +61,29 @@ function timeAgo(iso: string | null): string {
     }
 
     <section class="jx-kyc-det">
+      @if (fila().length > 1) {
+        <nav class="jx-kyc-fila" aria-label="Fila de cadastros">
+          <h2 class="jx-kyc-fila__title">Fila ({{ fila().length }})</h2>
+          <ul class="jx-kyc-fila__list">
+            @for (f of fila(); track f.id) {
+              <li>
+                <a
+                  class="jx-kyc-fila__item"
+                  [class.jx-kyc-fila__item--on]="f.id === courierId()"
+                  [routerLink]="['/equipe/entregadores', f.id]"
+                  [attr.aria-current]="f.id === courierId() ? 'true' : null"
+                >
+                  <span class="jx-kyc-fila__name">{{ f.full_name }}</span>
+                  <span class="jx-kyc-fila__sub">{{ f.vehicle_type }} · {{ pendentes(f) }} em análise</span>
+                </a>
+              </li>
+            }
+          </ul>
+          <p class="jx-kyc-fila__keys">
+            <kbd>J</kbd> <kbd>K</kbd> mudam de cadastro
+          </p>
+        </nav>
+      }
       <header class="jx-kyc-det__head">
         <a class="jx-kyc-det__back" routerLink="/equipe/entregadores">← Entregadores</a>
 
@@ -124,9 +150,20 @@ function timeAgo(iso: string | null): string {
     </section>
 
     @if (lightboxUrl()) {
-      <div class="jx-lightbox" (click)="closeLightbox()" role="dialog" aria-modal="true" aria-label="Visualizar documento">
-        <button type="button" class="jx-lightbox__close" aria-label="Fechar">✕</button>
-        <img class="jx-lightbox__img" [src]="lightboxUrl()" [alt]="lightboxTitle()" (click)="$event.stopPropagation()" />
+      <div class="jx-lightbox" role="dialog" aria-modal="true" aria-label="Visualizar documento">
+        <button type="button" class="jx-lightbox__fundo" aria-label="Fechar a visualização" (click)="closeLightbox()"></button>
+        <div class="jx-lightbox__bar">
+          <button type="button" class="jx-lightbox__btn" (click)="girar()">Girar</button>
+          <button type="button" class="jx-lightbox__btn" (click)="zoomMais()" aria-label="Aumentar">+</button>
+          <button type="button" class="jx-lightbox__btn" (click)="zoomMenos()" aria-label="Diminuir">−</button>
+          <button type="button" class="jx-lightbox__btn" (click)="closeLightbox()">Fechar</button>
+        </div>
+        <img
+          class="jx-lightbox__img"
+          [src]="lightboxUrl()"
+          [alt]="lightboxTitle()"
+          [style.transform]="'rotate(' + rotacao() + 'deg) scale(' + zoom() + ')'"
+        />
       </div>
     }
   `,
@@ -135,6 +172,14 @@ function timeAgo(iso: string | null): string {
 export class EquipeKycDetalhePage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly svc = inject(EquipeKycService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly courierId = signal(0);
+  /** Cadastros com documento aguardando revisão (fila do J/K). */
+  protected readonly fila = signal<CourierListItem[]>([]);
+  protected readonly rotacao = signal(0);
+  protected readonly zoom = signal(1);
 
   protected readonly courier = signal<CourierDetail | null>(null);
   protected readonly items = signal<ReviewItem[]>([]);
@@ -159,12 +204,59 @@ export class EquipeKycDetalhePage implements OnInit {
 
   protected readonly availableKinds = computed(() => [...new Set(this.items().map(i => i.kind))]);
 
-  private get courierId(): number {
-    return Number(this.route.snapshot.paramMap.get('courierId'));
+  ngOnInit(): void {
+    // O Angular reaproveita a página quando só muda o :courierId (J/K), então
+    // escutamos o parâmetro em vez de ler uma vez só.
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((pm) => {
+      void this.carregar(Number(pm.get('courierId')));
+    });
+    void this.carregarFila();
   }
 
-  async ngOnInit(): Promise<void> {
-    const c = await this.svc.getCourier(this.courierId);
+  protected pendentes(f: CourierListItem): number {
+    return f.documents.filter((d) => d.status === 'pending').length;
+  }
+
+  private async carregarFila(): Promise<void> {
+    try {
+      const todos = await this.svc.listCouriers();
+      this.fila.set(todos.filter((c) => c.status === 'pending_kyc'));
+    } catch {
+      this.fila.set([]);
+    }
+  }
+
+  /** J = próximo cadastro da fila, K = anterior. Ignora digitação em campos. */
+  @HostListener('document:keydown', ['$event'])
+  protected onKey(ev: KeyboardEvent): void {
+    const alvo = ev.target as HTMLElement | null;
+    const tag = alvo?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || alvo?.isContentEditable) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.key === 'Escape' && this.lightboxUrl()) {
+      this.closeLightbox();
+      return;
+    }
+    const k = ev.key.toLowerCase();
+    if (k !== 'j' && k !== 'k') return;
+    const lista = this.fila();
+    if (lista.length < 2) return;
+    const i = lista.findIndex((c) => c.id === this.courierId());
+    const prox = k === 'j' ? (i + 1) % lista.length : (i <= 0 ? lista.length - 1 : i - 1);
+    ev.preventDefault();
+    void this.router.navigate(['/equipe/entregadores', lista[prox].id]);
+  }
+
+  protected girar(): void { this.rotacao.update((r) => (r + 90) % 360); }
+  protected zoomMais(): void { this.zoom.update((z) => Math.min(4, +(z + 0.25).toFixed(2))); }
+  protected zoomMenos(): void { this.zoom.update((z) => Math.max(0.5, +(z - 0.25).toFixed(2))); }
+
+  private async carregar(id: number): Promise<void> {
+    this.courierId.set(id);
+    this.loading.set(true);
+    this.items.set([]);
+    this.courier.set(null);
+    const c = await this.svc.getCourier(id);
     this.courier.set(c);
     this.loading.set(false);
     if (!c) return;
@@ -185,7 +277,7 @@ export class EquipeKycDetalhePage implements OnInit {
   }
 
   private async loadThumb(item: ReviewItem): Promise<void> {
-    const url = await this.svc.viewUrl(this.courierId, item.documentId);
+    const url = await this.svc.viewUrl(this.courierId(), item.documentId);
     this.items.update(list =>
       list.map(i => i.documentId === item.documentId
         ? { ...i, thumbUrl: url, thumbState: url ? 'ready' as const : 'error' as const }
@@ -210,14 +302,14 @@ export class EquipeKycDetalhePage implements OnInit {
 
     if (isFinalApproval) this.registeringOnPlatform.set(true);
     const ok = await (decision.action === 'approve'
-      ? this.svc.approve(this.courierId, item.documentId)
-      : this.svc.reject(this.courierId, item.documentId, decision.reason ?? 'outro'));
+      ? this.svc.approve(this.courierId(), item.documentId)
+      : this.svc.reject(this.courierId(), item.documentId, decision.reason ?? 'outro'));
     if (isFinalApproval) this.registeringOnPlatform.set(false);
 
     if (!ok) {
       this.items.update(list => list.map(i => i.documentId === item.documentId ? { ...i, status: item.status } : i));
     } else {
-      const c = await this.svc.getCourier(this.courierId);
+      const c = await this.svc.getCourier(this.courierId());
       if (c) this.courier.set(c);
     }
   }
@@ -230,6 +322,8 @@ export class EquipeKycDetalhePage implements OnInit {
   protected kindLabel(kind: string): string { return KIND_LABELS[kind] ?? kind; }
 
   protected openLightbox(item: ReviewItem): void {
+    this.rotacao.set(0);
+    this.zoom.set(1);
     if (item.thumbUrl) { this.lightboxUrl.set(item.thumbUrl); this.lightboxTitle.set(item.title); }
   }
 
