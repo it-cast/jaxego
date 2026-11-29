@@ -113,6 +113,30 @@ async def test_competencia_invalida(delivery_seed, auth_client) -> None:
     assert resp.status_code in (400, 422)
 
 
+@pytest.mark.asyncio
+async def test_rota_sem_coordenada_da_loja(delivery_seed, auth_client) -> None:
+    tokens = await login(auth_client, delivery_seed.owner_email, delivery_seed.password)
+    resp = await auth_client.post(
+        "/v1/merchants/me/rota",
+        json={
+            "dropoff_address": "Rua B",
+            "dropoff_number": "200",
+            "dropoff_neighborhood_id": delivery_seed.dropoff_nbhd_id,
+        },
+        headers=bearer(tokens["access_token"]),
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    # A loja do seed não tem lat/lng: sem rota, mas a chamada não falha.
+    assert body["store_lat"] is None and body["distance_m"] is None
+
+
+@pytest.mark.asyncio
+async def test_superficie_da_loja_exige_login(delivery_seed, auth_client) -> None:
+    resp = await auth_client.get("/v1/merchants/me/turno")
+    assert resp.status_code in (401, 403, 404)
+
+
 def test_ponto_de_virada_calcula() -> None:
     free = SubscriptionPlan(id=1, code="free", name="Básico", price_monthly_cents=0,
                             fee_cents=100, taxa_servico_cents=50)

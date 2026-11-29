@@ -9,6 +9,8 @@ daqui além do bairro (RN-013: endereço completo fica no detalhe da entrega).
   (para "Repetir a última entrega" na barra de comando).
 - `GET /v1/merchants/me/financeiro/resumo?competencia=YYYY-MM` — totais do mês,
   ponto de virada avulso x assinatura, projeção do mês e frete médio por bairro.
+- `POST /v1/merchants/me/rota` — geocodifica o destino digitado e mede a rota a
+  partir da loja (mapa A → B e "2,4 km, cerca de 9 min" na tela Chamar).
 - `GET /v1/merchants/me/financeiro/export.csv?competencia=YYYY-MM` — as entregas
   do mês em CSV (separador `;`, decimal com vírgula, como o Excel pt-BR abre).
 """
@@ -25,7 +27,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -482,3 +484,74 @@ async def export_financeiro_csv(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="jaxego-financeiro-{comp}.csv"'},
     )
+
+
+# ---------------------------------------------------------------------------
+# Rota da chamada (layout v4, Loja · Chamar: mapa A → B, distância e tempo)
+# ---------------------------------------------------------------------------
+class RotaBody(BaseModel):
+    dropoff_address: str = Field(min_length=3, max_length=255)
+    dropoff_number: str | None = Field(default=None, max_length=20)
+    dropoff_neighborhood_id: int | None = Field(default=None, gt=0)
+    cep: str | None = Field(default=None, max_length=10)
+
+
+class RotaOut(BaseModel):
+    store_lat: float | None
+    store_lng: float | None
+    dropoff_lat: float | None
+    dropoff_lng: float | None
+    distance_m: int | None
+    duration_s: int | None
+    degraded: bool = False
+
+
+@router.post("/rota", response_model=RotaOut)
+async def post_rota(body: RotaBody, session: SessionDep, scope: MerchantScopeDep) -> RotaOut:
+    """Geocodifica o destino e mede a rota a partir da loja. Nunca falha: sem
+    geocodificação, devolve só o que souber (o formulário segue sem o mapa)."""
+    from app.areas.models import Area
+    from app.integrations.factory import get_geocoding_adapter, get_routing_adapter
+
+    merchant = await session.get(Merchant, scope.merchant_id)
+    store = (
+        (merchant.lat, merchant.lng)
+        if merchant is not None and merchant.lat is not None and merchant.lng is not None
+        else None
+    )
+    out = RotaOut(
+        store_lat=store[0] if store else None,
+        store_lng=store[1] if store else None,
+        dropoff_lat=None,
+        dropoff_lng=None,
+        distance_m=None,
+        duration_s=None,
+    )
+    nbhd = None
+    if body.dropoff_neighborhood_id is not None:
+        nbhd = await session.get(Neighborhood, body.dropoff_neighborhood_id)
+        if nbhd is not None and nbhd.area_id != scope.area_id:
+            nbhd = None  # bairro de outra área: ignora (sem vazar existência)
+    area = await session.get(Area, scope.area_id)
+    parts = [
+        body.dropoff_address,
+        body.dropoff_number,
+        nbhd.name if nbhd else None,
+        body.cep,
+        area.name if area else None,
+    ]
+    try:
+        geo = await get_geocoding_adapter().geocode(", ".join(p for p in parts if p))
+    except Exception:  # adapter fora do ar — o formulário segue sem o mapa
+        geo = None
+    if geo is None:
+        return out
+    out.dropoff_lat, out.dropoff_lng = geo.lat, geo.lng
+    if store is not None:
+        route = await get_routing_adapter().route(origin=store, dest=(geo.lat, geo.lng))
+        out.distance_m, out.duration_s, out.degraded = (
+            route.distance_m,
+            route.duration_s,
+            route.degraded,
+        )
+    return out

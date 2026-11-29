@@ -3,7 +3,14 @@
 import type { DeliveryState } from '../components/state-badge/state-badge.component';
 
 export type DeliveryPaymentMethod = 'direct' | 'card' | 'pix';
-export type DeliveryProofMethod = 'none' | 'photo' | 'photo_reference' | 'otp';
+/** 'code' e 'photo_or_code' = código de 4 dígitos do cliente (layout v4, frente D). */
+export type DeliveryProofMethod =
+  | 'none'
+  | 'photo'
+  | 'photo_reference'
+  | 'otp'
+  | 'code'
+  | 'photo_or_code';
 
 export interface CreateDeliveryRequest {
   pickup_address: string;
