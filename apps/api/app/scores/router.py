@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select, func as sa_func
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import AreaScopeDep, CurrentUser, require_role
@@ -21,25 +20,11 @@ admin_router = APIRouter(prefix="/admin/scores", tags=["scores-admin"])
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
-RATING_WINDOW_DAYS = 90
-
-
 async def _calc_score(session: AsyncSession, courier_id: int) -> dict:
-    cutoff = datetime.now(UTC) - timedelta(days=RATING_WINDOW_DAYS)
-    row = (
-        await session.execute(
-            select(
-                sa_func.avg(CourierRating.stars).label("avg"),
-                sa_func.count(CourierRating.id).label("total"),
-            ).where(
-                CourierRating.courier_id == courier_id,
-                CourierRating.created_at >= cutoff,
-            )
-        )
-    ).first()
-    avg = round(float(row.avg), 1) if row and row.avg else 0.0
-    total = int(row.total) if row else 0
-    return {"avg_stars": avg, "total_ratings": total}
+    """Nota explicável (v4): nota, nível, componentes, variação da semana + estrelas."""
+    from app.scores.service import compute_score
+
+    return await compute_score(session, courier_id=courier_id)
 
 
 @router.get("/{courier_id}/score")

@@ -59,6 +59,13 @@ async def set_availability(
     courier = await _get_scoped(session, area_id=area_id, courier_id=courier_id)
     if online and courier.status != "active":
         raise CannotGoOnlineError()
+    from datetime import UTC
+
+    if online and not courier.is_online:
+        courier.online_since = datetime.now(UTC)  # v4: "online há X" na tela Rua
+    if not online:
+        courier.online_since = None
+    courier.paused_until = None  # escolher ficar online/offline encerra a pausa
     courier.is_online = online
     courier.online_until = online_until if online else None
     await session.flush()

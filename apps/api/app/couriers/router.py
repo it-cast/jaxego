@@ -776,6 +776,7 @@ async def get_courier_profile(
             CourierDocumentItem(
                 id=d.id, kind=d.kind, status=d.status,
                 reject_reason=d.reject_reason, reject_detail=d.reject_detail,
+                expires_at=d.expires_at,
             ) for d in docs
         ],
         vehicle_model=courier.vehicle_model,
@@ -789,6 +790,12 @@ async def get_courier_profile(
         whatsapp_opt_in=courier.whatsapp_opt_in,
         daily_goal_cents=courier.daily_goal_cents,
         terms_version=courier.terms_version,
+        terms_accepted_at=courier.terms_accepted_at,
+        paused_until=courier.paused_until,
+        online_since=courier.online_since if courier.is_online else None,
+        created_at=courier.created_at,
+        has_mei=bool(courier.mei_cnpj),
+        has_bank_account=bool(courier.bank_account),
     )
 
 
@@ -1017,3 +1024,10 @@ async def view_url(
 # A aprovação/reprovação de documentos (KYC) é feita pelo admin da EQUIPE em
 # /v1/team-admin/couriers/{id}/documents/{doc_id}/approve|reject — não há mais
 # review pelo admin da cidade.
+
+
+# Layout v4 do app do entregador (pausa, hoje, demanda, corridas, ganhos, simulador,
+# avaliação da coleta, ajuda). Incluído aqui para herdar o prefixo /couriers.
+from app.couriers.v4 import router as _v4_router  # noqa: E402
+
+router.include_router(_v4_router)

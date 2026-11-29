@@ -161,6 +161,10 @@ class Courier(Base, AreaScopedMixin, CredentialsMixin, TimestampMixin):
     # Only an `active` courier may go online (guarded in availability.py).
     is_online: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     online_until: Mapped[datetime | None] = mapped_column(UTC_DATETIME, nullable=True)
+    # v4 (migration 0053): "Pausar 15 min" deixa offline até `paused_until`; `online_since`
+    # marca o começo do turno online atual (tela Rua: "online há 2 h", ganho por hora).
+    paused_until: Mapped[datetime | None] = mapped_column(UTC_DATETIME, nullable=True)
+    online_since: Mapped[datetime | None] = mapped_column(UTC_DATETIME, nullable=True)
 
     # Last known position (updated while online — used for dispatch proximity ranking).
     # Overwritten in-place; no history kept (LGPD minimisation).
