@@ -371,3 +371,55 @@ async def test_pickup_rating_and_help(auth_client, session_factory) -> None:
     async with session_factory() as s:
         rows = (await s.execute(select(CourierPickupRating))).scalars().all()
         assert len(rows) == 1 and rows[0].merchant_id
+
+
+async def test_offer_context_only_for_open_offer(auth_client, session_factory, monkeypatch) -> None:
+    import fakeredis.aioredis
+    from app.core import redis as core_redis
+    from app.dispatch.offer_state import open_offer
+
+    fake = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    monkeypatch.setattr(core_redis, "get_redis_client", lambda: fake)
+    async with session_factory() as s:
+        area, zona, nbhd, merchant = await _base(s)
+        c = await _courier(s, area.id, "m@example.com", "39053344705", lat=-21.5400, lng=-42.1800)
+        current = _delivery(
+            area.id,
+            merchant.id,
+            nbhd.id,
+            c.id,
+            state="COLETADA",
+            accepted_at=datetime.now(UTC),
+            delivered_at=None,
+            price=700,
+        )
+        current.dropoff_lat, current.dropoff_lng = -21.5450, -42.1800
+        offer = _delivery(
+            area.id,
+            merchant.id,
+            nbhd.id,
+            None,
+            state="CRIADA",
+            price=800,
+            distance_m=2400,
+            collected=False,
+        )
+        offer.pickup_lat, offer.pickup_lng = (
+            -21.5454,
+            -42.1800,
+        )  # ~600 m de mim, 45 m do destino atual
+        s.add_all([current, offer])
+        await s.commit()
+        cid, oid = c.id, offer.id
+    h = await _client_login(auth_client, "m@example.com")
+    url = f"/v1/couriers/{cid}/offers/{oid}/context"
+
+    assert (await auth_client.get(url, headers=h)).status_code == 404  # sem oferta aberta
+    await open_offer(fake, delivery_id=oid, courier_id=cid, timeout_s=30)
+    r = await auth_client.get(url, headers=h)
+    assert r.status_code == 200, r.text
+    ctx = r.json()
+    assert 550 <= ctx["to_pickup_m"] <= 650
+    assert ctx["total_m"] == ctx["to_pickup_m"] + 2400
+    assert ctx["per_km_cents"] == round(800 / (ctx["total_m"] / 1000))
+    assert ctx["fits_route"]["minutes"] == 1

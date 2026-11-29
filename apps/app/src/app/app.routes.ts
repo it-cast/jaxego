@@ -48,6 +48,27 @@ const entregadorRoutes: Routes = [
           ),
       },
       {
+        path: 'ganhos',
+        loadComponent: () =>
+          import('../features/entregador/ganhos/ganhos.page').then(
+            (m) => m.EntregadorGanhosPage
+          ),
+      },
+      {
+        path: 'ganhos/extrato',
+        loadComponent: () =>
+          import('../features/entregador/saldo/saldo.page').then(
+            (m) => m.EntregadorSaldoPage
+          ),
+      },
+      {
+        path: 'oferta-perdida',
+        loadComponent: () =>
+          import('../features/entregador/oferta-perdida/oferta-perdida.page').then(
+            (m) => m.EntregadorOfertaPerdidaPage
+          ),
+      },
+      {
         path: 'sem-resposta',
         loadComponent: () =>
           import('../features/entregador/sem-resposta/sem-resposta.page').then(

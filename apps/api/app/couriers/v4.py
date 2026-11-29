@@ -616,3 +616,97 @@ async def ask_help(
         "contact_name": courier.emergency_contact_name,
         "contact_phone_e164": courier.emergency_contact_phone_e164,
     }
+
+
+# ---------------------------------------------------------------------------
+# Contexto da oferta: distância até a coleta, valor por km e "encaixa na sua rota"
+# ---------------------------------------------------------------------------
+FIT_RADIUS_M = 1500  # coleta a até 1,5 km do destino da corrida em curso
+SPEED_M_PER_MIN = 250  # ~15 km/h na cidade, de moto
+
+
+def fit_minutes(gap_m: float) -> int:
+    return max(1, round(gap_m / SPEED_M_PER_MIN))
+
+
+@router.get("/{courier_id}/offers/{delivery_id}/context")
+async def offer_context(
+    courier_id: int,
+    delivery_id: int,
+    user: CurrentUser,
+    scope: AreaScopeDep,
+    session: SessionDep,
+) -> dict:
+    """Só para a oferta aberta para este entregador agora (índice reverso do Redis,
+    ADR-104); fora disso, 404. Não devolve endereço do cliente (RN-013), só distâncias.
+    """
+    from app.core.redis import get_redis_client
+    from app.deliveries.models import Delivery
+    from app.dispatch.offer_state import active_offer_for_courier
+
+    courier = await _own(session, courier_id, user, scope)
+    try:
+        offered = await active_offer_for_courier(get_redis_client(), courier.id)
+    except Exception:  # noqa: BLE001 — Redis fora: sem contexto, a oferta segue normal
+        offered = None
+    if offered != delivery_id:
+        raise NotFoundError("Oferta não encontrada.")
+    d = (
+        await session.execute(
+            select(Delivery).where(Delivery.id == delivery_id, Delivery.area_id == courier.area_id)
+        )
+    ).scalar_one_or_none()
+    if d is None:
+        raise NotFoundError("Oferta não encontrada.")
+
+    me = (
+        (float(courier.lat), float(courier.lng))
+        if courier.lat is not None and courier.lng is not None
+        else None
+    )
+    to_pickup = (
+        int(haversine_m(me[0], me[1], d.pickup_lat, d.pickup_lng))
+        if me and d.pickup_lat is not None and d.pickup_lng is not None
+        else None
+    )
+    total_m = (to_pickup or 0) + (d.distance_m or 0)
+    per_km = (
+        int(round((d.price_cents or 0) / (total_m / 1000)))
+        if d.price_cents and total_m >= 300
+        else None
+    )
+
+    fits = None
+    current = (
+        await session.execute(
+            select(Delivery)
+            .where(
+                Delivery.courier_id == courier.id,
+                Delivery.state.in_(("ACEITA", "COLETADA")),
+                Delivery.id != delivery_id,
+            )
+            .order_by(Delivery.accepted_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if (
+        current is not None
+        and current.dropoff_lat is not None
+        and current.dropoff_lng is not None
+        and d.pickup_lat is not None
+        and d.pickup_lng is not None
+    ):
+        gap = haversine_m(current.dropoff_lat, current.dropoff_lng, d.pickup_lat, d.pickup_lng)
+        if gap <= FIT_RADIUS_M:
+            fits = {
+                "current_delivery_id": current.id,
+                "gap_m": int(gap),
+                "minutes": fit_minutes(gap),
+            }
+    return {
+        "delivery_id": d.id,
+        "to_pickup_m": to_pickup,
+        "total_m": total_m or None,
+        "per_km_cents": per_km,
+        "fits_route": fits,
+    }

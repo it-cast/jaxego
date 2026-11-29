@@ -38,6 +38,7 @@ export interface CourierDocumentItem {
   status: string;
   reject_reason: string | null;
   reject_detail: string | null;
+  expires_at?: string | null;
 }
 
 export interface CourierProfile {
@@ -56,6 +57,20 @@ export interface CourierProfile {
   team_id: number | null;
   team_name: string | null;
   documents: CourierDocumentItem[];
+  // DEC-007 / v4 (opcionais: back antigo não manda)
+  vehicle_model?: string | null;
+  vehicle_color?: string | null;
+  emergency_contact_name?: string | null;
+  emergency_contact_phone_masked?: string | null;
+  whatsapp_opt_in?: boolean;
+  daily_goal_cents?: number | null;
+  terms_version?: string | null;
+  terms_accepted_at?: string | null;
+  paused_until?: string | null;
+  online_since?: string | null;
+  created_at?: string | null;
+  has_mei?: boolean;
+  has_bank_account?: boolean;
 }
 
 export interface CourierDelivery {
@@ -86,6 +101,8 @@ export interface CourierDelivery {
   recipient_phone_masked: string | null;
   recipient_phone: string | null;
   price_cents: number | null;
+  /** Frente D (v4): 'photo' | 'code' | 'photo_or_code'; e se o cliente precisa confirmar. */
+  confirmation_required?: boolean;
   fee_cents: number;
   reference_number: string | null;
   items_description: string | null;

@@ -1,403 +1,262 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  OnDestroy,
   OnInit,
-  ViewChild,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { IonContent } from '@ionic/angular/standalone';
-import { FaIconComponent } from '@fortawesome/angular-fontawesome';
-import { faChevronRight } from '@fortawesome/free-solid-svg-icons';
 import { AuthService } from '@jaxego/core/auth/auth.service';
-import {
-  MoneyComponent,
-} from '@jaxego/shared/components';
 import { DotsLoaderComponent } from '@jaxego/shared/components';
 import { WarnBannerComponent } from '@jaxego/shared/state';
-import { Balance, SaldoService } from './saldo/saldo.service';
-import { AvailabilityToggleComponent } from './disponibilidade/availability-toggle.component';
 import { OfferMonitorService } from './oferta/offer-monitor.service';
-import {
-  CourierDelivery,
-  CourierDeliveryListItem,
-  CourierScore,
-  EntregadorService,
-} from './entregador.service';
-import { deliveryStateLabel } from '@jaxego/shared/util/delivery-format';
+import { CourierDelivery, EntregadorService } from './entregador.service';
 import { CourierLocationService } from './courier-location.service';
-
-/** Mutually-exclusive dispatch states on the home (UI-SPEC §2.3). */
-type HomeState = 'offline' | 'waiting' | 'offer' | 'busy';
+import { currentPosition } from './geolocation.util';
+import { RuaMapComponent, type MapPoint } from './v4/rua-map.component';
+import { CourierPauseService } from './v4/pause.service';
+import {
+  brl,
+  duration,
+  hhmm,
+  km,
+  EntregadorV4Service,
+  type DemandOut,
+  type TodaySummary,
+} from './v4/v4.service';
 
 /**
- * Início do entregador (tela 04 / tpl-c-home, F-05). Smart component: loads the
- * courier's real saldo, score and recent deliveries, owns the online toggle
- * (PATCH availability) and the offer overlay (polls /offers/active; accept →
- * routes to the active delivery). The courier only receives offers while ONLINE
- * and idle (D-01). Tokens only — fidelity to the prototype.
+ * Rua — início do entregador (wireframe v4 E-Rua.html). Mapa como chão, com "onde tem
+ * pedido agora" (zonas com pedidos na última hora); folha embaixo com o dia (corridas,
+ * ganho, por hora online), meta do dia, a sugestão de zona e as ações Meus preços e
+ * Pausar 15 min. A oferta aparece por cima de qualquer tela (shell). Só tokens.
  */
 @Component({
   selector: 'jx-entregador-inicio',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    IonContent,
-    WarnBannerComponent,
-    AvailabilityToggleComponent,
-    MoneyComponent,
-    DotsLoaderComponent,
-    FaIconComponent,
-  ],
+  imports: [IonContent, RouterLink, WarnBannerComponent, DotsLoaderComponent, RuaMapComponent],
   template: `
     <ion-content>
       @if (initialLoading()) {
         <jx-dots-loader />
       } @else {
+        <div class="v4-stage">
+          <div class="v4-stage__map jx-rua__map">
+            <jx-rua-map [me]="me()" [zones]="demand()?.zones ?? []" ariaLabel="Mapa com sua posição e onde tem pedido agora" />
 
-      <!-- Header -->
-      <header class="jx-home-header">
-        <div class="jx-home-greeting">
-          <span class="jx-home-greeting__hi">Olá {{ firstName() }}!</span>
-          @if (online() && onlineUntil()) {
-            <span class="jx-home-greeting__until">Online até {{ fmtOnlineUntil() }}</span>
-          }
-        </div>
-        <jx-availability-toggle
-          [isOnline]="online()"
-          [disabled]="toggleDisabled()"
-          disabledReason=""
-          (onlineChange)="setOnline($event)"
-          (seeValidation)="goProfile()"
-        />
-      </header>
-
-      @if (showOnlineModal()) {
-        <div class="jx-home-overlay" (click)="cancelOnline()">
-          <div class="jx-home-modal" (click)="$event.stopPropagation()">
-            <h2 class="jx-home-modal__title">Até quando quer ficar online?</h2>
-            <input
-              type="time"
-              class="jx-home-modal__time"
-              [value]="onlineUntilTime()"
-              (change)="onlineUntilTime.set($any($event.target).value)"
-            />
-            <p class="jx-home-modal__privacy">
-              Enquanto estiver online, sua localização é registrada (a cada 5 min, e a cada 1 min durante uma
-              entrega) para distribuir as entregas e mostrar o trajeto à loja e ao admin. Os registros são apagados
-              em 7 dias.
-            </p>
-            <button type="button" class="jx-home-modal__confirm" (click)="confirmOnline()">
-              Confirmar
-            </button>
-            <button type="button" class="jx-home-modal__cancel" (click)="cancelOnline()">
-              Cancelar
-            </button>
-          </div>
-        </div>
-      }
-
-      @if (kycPending()) {
-        <div class="jx-home-warn-wrap">
-          <div class="jx-home-kyc-card">
-            <span class="jx-home-kyc-msg">Termine sua validação para ficar online e receber ofertas.</span>
-            <button type="button" class="jx-home-kyc-btn" (click)="goDocumentacao()">Ver validação</button>
-          </div>
-        </div>
-      }
-
-      @if (meiPending()) {
-        <jx-warn-banner
-          message="Voce ainda nao tem MEI ativo. Pode entregar recebendo direto da loja."
-        />
-      }
-
-      <div class="jx-home-body">
-        @switch (state()) {
-          @case ('offline') {
-            <div class="jx-home-offline">
-              <img src="take-away-amico.svg" class="jx-home-offline__icon" alt="Entregador offline" />
-              <h2 class="jx-home-offline__title">Você está offline</h2>
-              <p class="jx-home-offline__msg">Fique online para receber ofertas da sua área.</p>
-            </div>
-          }
-          @case ('waiting') {
-            <!-- Ganhos card -->
-            <article class="jx-home-earnings">
-              <span class="jx-home-earnings__label">Ganhos de hoje</span>
-              <div class="jx-home-earnings__value">
-                <jx-money [cents]="todayCents()" variant="display" label="Ganhos hoje" />
+            <div class="v4-card v4-stage__float jx-rua__status">
+              <div class="v4-row">
+                <span class="v4-col v4-col--tight v4-grow">
+                  @if (pausedUntil(); as p) {
+                    <span class="v4-title jx-rua__status-title">Em pausa até {{ hhmm(p.toISOString()) }}</span>
+                    <span class="v4-sm v4-muted">Sem ofertas até lá. Volta sozinho.</span>
+                  } @else if (online()) {
+                    <span class="v4-title jx-rua__status-title">Você está online</span>
+                    <span class="v4-sm v4-muted">
+                      @if (today()?.online_minutes) {há {{ duration(today()!.online_minutes) }}, }GPS {{ gpsOk() ? 'ok' : 'sem sinal' }}@if (onlineUntil()) {, até {{ fmtOnlineUntil() }}}
+                    </span>
+                  } @else {
+                    <span class="v4-title jx-rua__status-title">Você está offline</span>
+                    <span class="v4-sm v4-muted">Fique online para receber ofertas.</span>
+                  }
+                </span>
+                <button
+                  type="button"
+                  class="v4-toggle"
+                  role="switch"
+                  [attr.aria-checked]="online()"
+                  [attr.aria-label]="online() ? 'Ficar offline' : 'Ficar online'"
+                  [disabled]="toggleDisabled() || busyToggle()"
+                  (click)="setOnline(!online())"
+                ></button>
               </div>
-              <div class="jx-home-earnings__row">
-                <span class="jx-home-earnings__balance">
-                  Saldo: <jx-money [cents]="balance()?.balance_cents ?? 0" />
+            </div>
+
+            @if (online() && hasDemand()) {
+              <div class="v4-card v4-stage__float jx-rua__legend v4-sm">Onde tem pedido agora</div>
+            }
+          </div>
+
+          <div class="v4-sheet jx-rua__sheet">
+            @if (kycPending()) {
+              <div class="v4-note v4-note--warn">
+                <span class="v4-title">Termine sua validação para ficar online</span>
+                <span class="v4-sm v4-muted">Enquanto isso, já dá para escolher zonas e preços.</span>
+                <div class="v4-row jx-rua__note-actions">
+                  <button type="button" class="v4-btn" (click)="goDocumentacao()">Ver validação</button>
+                  <a class="v4-btn v4-btn--ghost" routerLink="/entregador/cobertura">Zonas e preços</a>
+                </div>
+              </div>
+            }
+            @if (meiPending()) {
+              <jx-warn-banner message="Você ainda não tem MEI ativo. Pode entregar recebendo direto da loja." />
+            }
+
+            @for (d of actives(); track d.id) {
+              <button type="button" class="v4-card v4-card--strong jx-rua__active" (click)="goActive(d.id)">
+                <span class="v4-row">
+                  <span class="v4-title v4-grow">Em andamento <span class="v4-mono">#{{ d.id }}</span></span>
+                  @if (d.price_cents) {
+                    <span class="v4-mono v4-title v4-gain">{{ brl(d.price_cents, { sign: true }) }}</span>
+                  }
+                </span>
+                <ol class="v4-line" aria-label="Etapas da corrida">
+                  <li class="is-done">Aceita</li>
+                  <li [class.is-now]="d.state === 'ACEITA'" [class.is-done]="d.state !== 'ACEITA'">Coleta</li>
+                  <li [class.is-now]="d.state === 'COLETADA'">A caminho</li>
+                  <li>Entrega</li>
+                </ol>
+                <span class="v4-sm v4-muted">
+                  {{ d.merchant_trade_name ?? 'Loja' }}@if (d.dropoff_neighborhood_name) { para {{ d.dropoff_neighborhood_name }}}. Toque para voltar à corrida.
+                </span>
+              </button>
+            }
+
+            <div class="v4-row">
+              <span class="v4-col v4-col--tight v4-grow">
+                <span class="v4-sm v4-muted">Hoje, {{ today()?.deliveries ?? 0 }} corrida{{ (today()?.deliveries ?? 0) === 1 ? '' : 's' }}</span>
+                <span class="v4-big v4-gain">{{ brl(today()?.earnings_cents ?? 0, { sign: true }) }}</span>
+              </span>
+              @if (today()?.per_hour_cents) {
+                <span class="v4-col v4-col--tight v4-right">
+                  <span class="v4-sm v4-muted">por hora online</span>
+                  <span class="v4-mono v4-title">{{ brl(today()!.per_hour_cents) }}</span>
+                </span>
+              }
+            </div>
+
+            @if (goal(); as g) {
+              <div class="v4-col v4-col--tight">
+                <div class="v4-row v4-sm">
+                  <span>Meta do dia</span>
+                  <span class="v4-spacer"></span>
+                  <span class="v4-mono">{{ brl(today()?.earnings_cents ?? 0, { noCents: true }) }} de {{ brl(g, { noCents: true }) }}</span>
+                </div>
+                <div
+                  class="v4-bar v4-bar--money"
+                  role="progressbar"
+                  aria-label="Meta do dia"
+                  [attr.aria-valuenow]="goalPct()"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                >
+                  <span [style.width.%]="goalPct()"></span>
+                </div>
+              </div>
+            } @else {
+              <a class="v4-link v4-sm" routerLink="/entregador/perfil/documentacao">Definir uma meta do dia</a>
+            }
+
+            @if (suggestion(); as s) {
+              <div class="v4-note">
+                <span class="v4-title">{{ s.zona_nome }} está pedindo mais</span>
+                <span class="v4-sm v4-muted">
+                  {{ s.orders_last_hour }} pedido{{ s.orders_last_hour === 1 ? '' : 's' }} na última hora,
+                  {{ s.couriers_online }} entregador{{ s.couriers_online === 1 ? '' : 'es' }} por lá.@if (s.distance_m !== null) { Você está a {{ km(s.distance_m) }}.}
                 </span>
               </div>
-            </article>
-
-            <!-- Avaliacao -->
-            @if (score(); as sc) {
-              <article class="jx-home-score" (click)="goAvaliacoes()">
-                <span class="jx-home-score__label">Minha avaliação</span>
-                <span class="jx-home-score__value">{{ sc.avg_stars > 0 ? sc.avg_stars : '-' }} ★</span>
-              </article>
+            } @else if (online() && !actives().length) {
+              <div class="v4-row v4-sm v4-muted jx-rua__waiting" role="status">
+                <span class="jx-rua__pulse" aria-hidden="true"></span>
+                Aguardando ofertas da sua área
+              </div>
             }
 
-            <button type="button" class="jx-home-pool-btn" (click)="goSemResposta()">
-              <span class="jx-home-pool-btn__label">Ver entregas sem resposta</span>
-              <fa-icon [icon]="iconChevron" class="jx-home-pool-btn__arrow" aria-hidden="true" />
-            </button>
-
-            <!-- Waiting pulse -->
-            <div class="jx-home-waiting" role="status">
-              <span class="jx-home-pulse" aria-hidden="true"></span>
-              <span>Aguardando ofertas da sua área...</span>
+            <div class="v4-row">
+              <a class="v4-btn v4-btn--flex" routerLink="/entregador/cobertura">Meus preços</a>
+              @if (pausedUntil()) {
+                <button type="button" class="v4-btn v4-btn--flex" [disabled]="busyToggle()" (click)="endPause()">Voltar agora</button>
+              } @else if (online()) {
+                <button type="button" class="v4-btn v4-btn--flex" [disabled]="busyToggle()" (click)="pause15()">Pausar 15 min</button>
+              } @else {
+                <a class="v4-btn v4-btn--flex v4-btn--ghost" routerLink="/entregador/sem-resposta">Sem entregador</a>
+              }
             </div>
-          }
-          @case ('busy') {
-            @for (d of actives(); track d.id) {
-              <article class="jx-home-busy-card">
-                <span class="jx-home-busy-card__label">Entrega em andamento</span>
-                @if (d.recipient_name) {
-                  <strong class="jx-home-busy-card__name">{{ d.recipient_name }}</strong>
-                }
-                @if (d.recipient_phone) {
-                  <span class="jx-home-busy-card__phone">{{ fmtPhone(d.recipient_phone) }}</span>
-                }
-                @if (d.dropoff_address) {
-                  <span class="jx-home-busy-card__addr">
-                    {{ d.dropoff_address }}@if (d.dropoff_number) {, {{ d.dropoff_number }}}@if (d.dropoff_neighborhood_name) {, {{ d.dropoff_neighborhood_name }}}
-                  </span>
-                }
-                @if (d.dropoff_complement) {
-                  <span class="jx-home-busy-card__detail">{{ d.dropoff_complement }}</span>
-                }
-                @if (d.dropoff_reference) {
-                  <span class="jx-home-busy-card__detail jx-home-busy-card__detail--ref">{{ d.dropoff_reference }}</span>
-                }
-                <button type="button" class="jx-home-busy-card__btn" (click)="goActive(d.id)">
-                  Abrir entrega
-                </button>
-              </article>
+            @if (online()) {
+              <a class="v4-link v4-sm" routerLink="/entregador/sem-resposta">Ver corridas sem entregador</a>
             }
-          }
-          @case ('offer') {
-            <div class="jx-home-offer-hint">
-              <span>Nova oferta!</span>
+            @if (error()) {
+              <p class="v4-err" role="alert">{{ error() }}</p>
+            }
+          </div>
+        </div>
+
+        @if (showOnlineModal()) {
+          <div class="jx-home-overlay" (click)="cancelOnline()">
+            <div class="jx-home-modal" role="dialog" aria-modal="true" aria-labelledby="jx-online-title" (click)="$event.stopPropagation()">
+              <h2 class="jx-home-modal__title" id="jx-online-title">Até quando quer ficar online?</h2>
+              <input
+                type="time"
+                class="jx-home-modal__time"
+                aria-label="Horário para ficar offline"
+                [value]="onlineUntilTime()"
+                (change)="onlineUntilTime.set($any($event.target).value)"
+              />
+              <p class="jx-home-modal__privacy">
+                Enquanto estiver online, sua localização é registrada (a cada 5 min, e a cada 1 min durante uma
+                entrega) para distribuir as entregas e mostrar o trajeto à loja e ao admin. Os registros são apagados
+                em 7 dias.
+              </p>
+              <button type="button" class="v4-btn v4-btn--primary v4-btn--xl v4-btn--block" (click)="confirmOnline()">Ficar online</button>
+              <button type="button" class="v4-btn v4-btn--ghost v4-btn--block" (click)="cancelOnline()">Cancelar</button>
             </div>
-          }
+          </div>
         }
-      </div>
-
       }
     </ion-content>
   `,
-  styleUrl: './inicio.page.scss',
   styles: [
     `
-      .jx-home-body {
-        padding: var(--jx-space-4);
-        display: flex;
-        flex-direction: column;
-        gap: var(--jx-space-3);
+      .jx-rua__map { min-height: 46vh; }
+      .jx-rua__status { top: var(--jx-space-3); left: var(--jx-space-3); right: var(--jx-space-3); padding: var(--jx-space-3); }
+      .jx-rua__status-title { font-size: var(--jx-text-md); }
+      .jx-rua__legend { top: 84px; left: var(--jx-space-3); padding: 6px 10px; gap: 0; }
+      .jx-rua__sheet { padding-bottom: var(--jx-space-5); }
+      .jx-rua__active { text-align: left; font: inherit; color: var(--text); cursor: pointer; width: 100%; }
+      .jx-rua__note-actions { margin-top: var(--jx-space-2); flex-wrap: wrap; }
+      .jx-rua__waiting { justify-content: center; padding: var(--jx-space-2) 0; }
+      .jx-rua__pulse {
+        width: 10px; height: 10px; border-radius: 50%; background: var(--brand-vivid);
+        animation: jx-rua-pulse 1.6s ease-in-out infinite;
       }
+      @keyframes jx-rua-pulse { 50% { opacity: 0.3; } }
+      @media (prefers-reduced-motion: reduce) { .jx-rua__pulse { animation: none; } }
 
-      /* Offline state */
-      .jx-home-offline {
-        display: flex; flex-direction: column; align-items: center;
-        gap: var(--jx-space-2); padding: var(--jx-space-6) 0; text-align: center;
-      }
-      .jx-home-offline__icon { width: 220px; height: auto; }
-      .jx-home-offline__title { margin: 0; font-size: var(--jx-text-lg); font-weight: 700; color: var(--text); }
-      .jx-home-offline__msg { margin: 0; font-size: var(--jx-text-sm); color: var(--text-muted); }
-
-      /* Earnings card */
-      .jx-home-earnings {
-        /* ganhos = verde (conquista/dinheiro — redesign v3 §3) */
-        background: var(--money-gradient); color: var(--on-money);
-        border-radius: var(--jx-radius-xl); padding: var(--jx-space-5) var(--jx-space-4);
-        display: flex; flex-direction: column; gap: var(--jx-space-2);
-        box-shadow: var(--shadow-md);
-      }
-      .jx-home-earnings__label {
-        font-size: var(--jx-text-xs); text-transform: uppercase;
-        letter-spacing: 0.06em; opacity: 0.8;
-      }
-      .jx-home-earnings__value { font-family: var(--jx-font-mono); font-size: var(--jx-text-3xl); font-weight: 600; letter-spacing: -0.02em; }
-      .jx-home-earnings__row {
-        display: flex; align-items: center; justify-content: space-between;
-        font-size: var(--jx-text-sm); opacity: 0.9;
-      }
-      .jx-home-earnings__balance { font-size: var(--jx-text-xs); }
-      .jx-home-earnings .jx-home-link { color: var(--on-money); opacity: 0.9; }
-      .jx-home-earnings { --text: var(--on-money); }
-
-      /* Score row */
-      .jx-home-score {
-        display: flex; align-items: center; justify-content: space-between;
-        background: var(--surface-elevated); border: 1px solid var(--border);
-        border-radius: 12px; padding: var(--jx-space-3); cursor: pointer;
-      }
-      .jx-home-score__label {
-        font-size: var(--jx-text-sm); font-weight: 600; color: var(--text);
-      }
-      .jx-home-score__value {
-        font-size: var(--jx-text-sm); font-weight: 700; color: var(--brand);
-      }
-
-      /* Waiting */
-      .jx-home-waiting {
-        display: flex; align-items: center; justify-content: center;
-        gap: var(--jx-space-2); color: var(--text-muted);
-        font-size: var(--jx-text-sm); padding: var(--jx-space-3) 0;
-        height: 40vh;
-      }
-      .jx-home-pulse {
-        width: 10px; height: 10px; border-radius: 50%;
-        background: var(--brand-vivid);
-      }
-      .jx-home-pool-btn {
-        display: flex; align-items: center; justify-content: space-between;
-        width: 100%; background: var(--brand);
-        border: none; border-radius: 12px;
-        padding: var(--jx-space-3); cursor: pointer;
-      }
-      .jx-home-pool-btn__label {
-        font-size: var(--jx-text-sm); font-weight: 600; color: var(--brand-contrast);
-      }
-      .jx-home-pool-btn__arrow {
-        font-size: var(--jx-text-sm); font-weight: 700; color: var(--brand-contrast);
-      }
-
-      /* Recent */
-      .jx-home-recent-header {
-        display: flex; align-items: center; justify-content: space-between;
-      }
-      .jx-home-section-title {
-        font-size: var(--jx-text-sm); font-weight: 700; color: var(--text);
-      }
-      .jx-home-recent {
-        list-style: none; margin: 0; padding: 0;
-        display: flex; flex-direction: column;
-      }
-      .jx-home-recent__item {
-        display: flex; align-items: center; justify-content: space-between;
-        padding: var(--jx-space-3) 0;
-        border-bottom: 1px solid var(--border);
-      }
-      .jx-home-recent__left { display: flex; flex-direction: column; gap: 2px; }
-      .jx-home-recent__state { font-size: var(--jx-text-sm); font-weight: 600; color: var(--text); }
-      .jx-home-recent__sub { font-size: var(--jx-text-xs); color: var(--text-muted); }
-
-      /* Busy */
-      .jx-home-busy-card {
-        background: var(--brand-wash);
-        border: 1px solid var(--brand);
-        border-radius: 16px; padding: var(--jx-space-4);
-        display: flex; flex-direction: column; gap: var(--jx-space-2);
-      }
-      .jx-home-busy-card__label {
-        font-size: var(--jx-text-xs); text-transform: uppercase;
-        letter-spacing: 0.06em; color: var(--brand); font-weight: 600;
-      }
-      .jx-home-busy-card__name { font-size: var(--jx-text-md); font-weight: 700; color: var(--text); }
-      .jx-home-busy-card__phone { font-size: var(--jx-text-sm); color: var(--text); }
-      .jx-home-busy-card__addr { font-size: var(--jx-text-sm); color: var(--text); }
-      .jx-home-busy-card__detail { font-size: var(--jx-text-sm); color: var(--text-muted); }
-      .jx-home-busy-card__detail--ref { font-style: italic; }
-      .jx-home-busy-card__btn {
-        min-height: 48px; border: 0; border-radius: 999px;
-        background: var(--brand); color: var(--brand-contrast);
-        font-size: var(--jx-text-md); font-weight: 700; cursor: pointer;
-      }
-
-      /* Offer hint */
-      .jx-home-offer-hint {
-        display: flex; align-items: center; justify-content: center;
-        gap: var(--jx-space-2); font-size: var(--jx-text-sm);
-        color: var(--brand); font-weight: 600;
-        padding: var(--jx-space-3) 0;
-      }
-
-      .jx-home-warn-wrap { padding: 0 var(--jx-space-4); }
-      .jx-home-kyc-card { display: flex; flex-direction: column; gap: 8px; padding: var(--jx-space-3); background: hsl(40 80% 92%); border: 1px solid hsl(40 80% 50%); border-radius: 12px; }
-      .jx-home-kyc-msg { font-size: 13px; font-weight: 600; color: var(--text); }
-      .jx-home-kyc-btn { align-self: flex-start; min-height: 36px; padding: 0 var(--jx-space-3); border: 0; border-radius: 999px; background: var(--warning); color: var(--on-color); font-size: 13px; font-weight: 700; cursor: pointer; }
-
-      /* Shared */
-      .jx-home-link {
-        background: transparent; border: 0; padding: 0;
-        color: var(--brand); font-weight: 600;
-        cursor: pointer; font-size: var(--jx-text-xs);
-      }
-
-      /* Online until indicator */
-      .jx-home-greeting { display: flex; flex-direction: column; gap: 2px; }
-      .jx-home-greeting__until {
-        font-size: var(--jx-text-xs); color: var(--brand); font-weight: 600;
-      }
-
-      /* Online duration modal */
       .jx-home-overlay {
-        position: fixed; inset: 0; z-index: 200;
-        background: rgba(0,0,0,0);
+        position: fixed; inset: 0; z-index: 2000; background: var(--surface-overlay);
         display: flex; align-items: flex-end; justify-content: center;
-        animation: jx-home-fade 0.2s ease forwards;
       }
-      @keyframes jx-home-fade { to { background: rgba(0,0,0,0.5); } }
       .jx-home-modal {
-        width: 100%; max-width: 420px;
-        background: var(--jx-color-surface);
-        border-radius: 20px 20px 0 0;
-        padding: var(--jx-space-5);
+        width: 100%; max-width: 420px; background: var(--surface-elevated);
+        border-radius: 20px 20px 0 0; padding: var(--jx-space-5);
         display: flex; flex-direction: column; gap: var(--jx-space-3);
-        animation: jx-home-slide 0.3s cubic-bezier(0.22,1,0.36,1) forwards;
+        animation: jx-home-slide 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
       }
       @keyframes jx-home-slide { from { transform: translateY(100%); } to { transform: translateY(0); } }
-      .jx-home-modal__privacy {
-        margin: 0; font-size: var(--jx-text-xs); line-height: 1.45; text-align: center;
-        color: var(--text-muted);
-      }
-      .jx-home-modal__title {
-        margin: 0; font-size: var(--jx-text-lg); font-weight: 700; text-align: center;
-      }
+      @media (prefers-reduced-motion: reduce) { .jx-home-modal { animation: none; } }
+      .jx-home-modal__privacy { margin: 0; font-size: var(--jx-text-xs); line-height: 1.45; text-align: center; color: var(--text-muted); }
+      .jx-home-modal__title { margin: 0; font-size: var(--jx-text-lg); font-weight: 700; text-align: center; }
       .jx-home-modal__time {
-        width: 100%; min-height: 56px;
-        border: 2px solid var(--brand);
-        border-radius: var(--jx-radius-lg);
-        padding: 0 var(--jx-space-3);
-        font-size: var(--jx-text-2xl); font-weight: 700;
-        color: var(--brand);
-        text-align: center;
-        background: transparent;
-        outline: none;
-        box-sizing: border-box;
-      }
-      .jx-home-modal__confirm {
-        min-height: 52px; width: 100%;
-        border: none; border-radius: 999px;
-        background: var(--brand); color: var(--brand-contrast);
-        font-size: var(--jx-text-md); font-weight: 700; cursor: pointer;
-      }
-      .jx-home-modal__cancel {
-        border: 0; background: transparent; color: var(--text-muted);
-        font: inherit; font-size: var(--jx-text-sm); cursor: pointer;
-        padding: var(--jx-space-2); text-align: center;
+        width: 100%; min-height: 56px; border: 2px solid var(--text); border-radius: var(--jx-radius-lg);
+        padding: 0 var(--jx-space-3); font: 700 var(--jx-text-2xl) var(--jx-font-mono); color: var(--text);
+        text-align: center; background: transparent; box-sizing: border-box;
       }
     `,
   ],
 })
-export class EntregadorInicioPage implements OnInit {
-  @ViewChild(AvailabilityToggleComponent) private toggleRef?: AvailabilityToggleComponent;
-
+export class EntregadorInicioPage implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly svc = inject(EntregadorService);
-  private readonly saldo = inject(SaldoService);
+  private readonly v4 = inject(EntregadorV4Service);
   private readonly monitor = inject(OfferMonitorService);
   private readonly router = inject(Router);
   private readonly locationSvc = inject(CourierLocationService);
+  private readonly pauseSvc = inject(CourierPauseService);
 
   protected readonly initialLoading = signal(true);
   protected readonly online = signal(false);
@@ -406,31 +265,49 @@ export class EntregadorInicioPage implements OnInit {
   // 23:59 = até o fim do dia (o entregador pode mudar no campo)
   protected readonly onlineUntilTime = signal('23:59');
   private onlineTimer: ReturnType<typeof setTimeout> | null = null;
-  protected readonly firstName = signal('');
-  protected readonly balance = signal<Balance | null>(null);
-  protected readonly todayCents = signal(0);
-  protected readonly score = signal<CourierScore | null>(null);
-  protected readonly recent = signal<CourierDeliveryListItem[]>([]);
+  private refreshTimer: ReturnType<typeof setInterval> | null = null;
   protected readonly actives = signal<CourierDelivery[]>([]);
+  protected readonly today = signal<TodaySummary | null>(null);
+  protected readonly demand = signal<DemandOut | null>(null);
+  protected readonly me = signal<MapPoint | null>(null);
+  protected readonly gpsOk = signal(false);
+  protected readonly busyToggle = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly pausedUntil = this.pauseSvc.pausedUntil;
+
+  protected readonly brl = brl;
+  protected readonly km = km;
+  protected readonly hhmm = hhmm;
+  protected readonly duration = duration;
 
   protected readonly kycPending = computed(() => {
     const s = this.auth.me()?.status ?? 'active';
     return s !== 'active' && s !== 'mei_pending';
   });
-  protected readonly meiPending = computed(
-    () => this.auth.me()?.status === 'mei_pending'
-  );
+  protected readonly meiPending = computed(() => this.auth.me()?.status === 'mei_pending');
   protected readonly toggleDisabled = computed(() => this.kycPending());
-
-  // "offer" vem do monitor global — exibido pelo shell, não mais pelo início.
-  protected readonly state = computed<HomeState>(() => {
-    if (this.actives().length > 0) return 'busy';
-    if (!this.online()) return 'offline';
-    return this.monitor.offer() ? 'offer' : 'waiting';
+  protected readonly goal = computed(() => this.today()?.daily_goal_cents ?? null);
+  protected readonly goalPct = computed(() => {
+    const g = this.goal();
+    if (!g) return 0;
+    return Math.min(100, Math.round(((this.today()?.earnings_cents ?? 0) / g) * 100));
   });
+  protected readonly hasDemand = computed(() => (this.demand()?.zones ?? []).some((z) => z.orders_last_hour > 0));
+  protected readonly suggestion = computed(() => (this.online() ? (this.demand()?.suggestion ?? null) : null));
 
   private get courierId(): number | null {
     return this.auth.me()?.courier_id ?? null;
+  }
+
+  constructor() {
+    // Quando a pausa acaba e o app volta online sozinho, atualiza a tela.
+    effect(() => {
+      if (this.pauseSvc.resumedAt() > 0) void this.reloadStatus();
+    });
+    // A oferta aceita manda para a corrida; ao voltar, a lista de ativas se atualiza.
+    effect(() => {
+      if (!this.monitor.offer()) void this.reloadActives();
+    });
   }
 
   async ngOnInit(): Promise<void> {
@@ -440,48 +317,70 @@ export class EntregadorInicioPage implements OnInit {
       void this.router.navigate(['/entrar']);
       return;
     }
-    const [balance, score, list, actives, extract, profile] = await Promise.all([
-      this.saldo.balance().catch(() => null),
-      this.svc.score(id),
-      this.svc.listDeliveries(id).catch(() => null),
+    const [actives, profile] = await Promise.all([
       this.svc.activeDeliveries(id).catch(() => []),
-      this.saldo.extract().catch(() => []),
       this.svc.profile(id),
     ]);
     if (profile) {
       this.online.set(profile.is_online ?? false);
-      this.firstName.set(profile.full_name?.split(' ')[0] ?? '');
       const until = profile.online_until ? new Date(profile.online_until) : null;
       this.onlineUntil.set(until);
       this.scheduleOfflineTimer(until);
       if (profile.is_online) this.locationSvc.start(id);
+      if (profile.paused_until) this.pauseSvc.resumeIfNeeded(id, profile.paused_until);
     }
-    this.balance.set(balance);
-    const today = new Date().toDateString();
-    this.todayCents.set(
-      extract
-        .filter((e) => e.at && new Date(e.at).toDateString() === today)
-        .reduce((sum, e) => sum + e.amount_cents, 0)
-    );
-    this.score.set(score);
-    this.recent.set((list?.items ?? []).slice(0, 3));
     this.actives.set(actives);
     this.initialLoading.set(false);
+    void this.refreshLive();
+    this.refreshTimer = setInterval(() => void this.refreshLive(), 60_000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.refreshTimer) clearInterval(this.refreshTimer);
+    if (this.onlineTimer) clearTimeout(this.onlineTimer);
+  }
+
+  /** Dia, demanda e posição: atualiza a cada minuto enquanto a tela está aberta. */
+  private async refreshLive(): Promise<void> {
+    const id = this.courierId;
+    if (!id) return;
+    const [today, demand, pos] = await Promise.all([this.v4.today(id), this.v4.demand(id), currentPosition()]);
+    this.today.set(today);
+    this.demand.set(demand);
+    this.gpsOk.set(pos !== null);
+    if (pos) this.me.set(pos);
+  }
+
+  private async reloadStatus(): Promise<void> {
+    const id = this.courierId;
+    if (!id) return;
+    const profile = await this.svc.profile(id);
+    if (!profile) return;
+    this.online.set(profile.is_online);
+    const until = profile.online_until ? new Date(profile.online_until) : null;
+    this.onlineUntil.set(until);
+    this.scheduleOfflineTimer(until);
+    void this.refreshLive();
+  }
+
+  private async reloadActives(): Promise<void> {
+    const id = this.courierId;
+    if (!id || this.initialLoading()) return;
+    this.actives.set(await this.svc.activeDeliveries(id).catch(() => this.actives()));
   }
 
   protected async setOnline(value: boolean): Promise<void> {
+    this.error.set(null);
     if (value) {
-      // Reverte o toggle imediatamente — só vai online após confirmar o horário.
-      this.toggleRef?.revert();
       this.showOnlineModal.set(true);
       return;
     }
-    await this._applyAvailability(false, undefined);
+    this.pauseSvc.cancel();
+    await this.applyAvailability(false, undefined);
   }
 
   protected cancelOnline(): void {
     this.showOnlineModal.set(false);
-    // Toggle já está offline (revert() foi chamado ao abrir o modal).
   }
 
   protected async confirmOnline(): Promise<void> {
@@ -492,28 +391,51 @@ export class EntregadorInicioPage implements OnInit {
     until.setHours(h, m, 0, 0);
     // Horário já passou hoje → coloca no próximo dia. Senão, usa hoje.
     if (until <= now) until.setDate(until.getDate() + 1);
-    await this._applyAvailability(true, until.toISOString());
+    this.pauseSvc.cancel();
+    await this.applyAvailability(true, until.toISOString());
   }
 
-  private async _applyAvailability(online: boolean, until?: string): Promise<void> {
+  protected async pause15(): Promise<void> {
     const id = this.courierId;
     if (!id) return;
+    this.busyToggle.set(true);
+    try {
+      await this.pauseSvc.pause(id, this.onlineUntil(), 15);
+      this.online.set(false);
+    } catch {
+      this.error.set('Não deu para pausar agora. Tente de novo.');
+    } finally {
+      this.busyToggle.set(false);
+    }
+  }
+
+  protected async endPause(): Promise<void> {
+    const until = this.onlineUntil();
+    this.pauseSvc.cancel();
+    await this.applyAvailability(true, until && until > new Date() ? until.toISOString() : undefined);
+  }
+
+  private async applyAvailability(online: boolean, until?: string): Promise<void> {
+    const id = this.courierId;
+    if (!id) return;
+    this.busyToggle.set(true);
     try {
       const res = await this.svc.setAvailability(id, online, until);
       this.online.set(res.is_online);
       const untilDate = res.online_until ? new Date(res.online_until) : null;
       this.onlineUntil.set(untilDate);
       this.scheduleOfflineTimer(untilDate);
-      if (res.is_online) {
-        this.locationSvc.start(id);
-      } else {
-        this.locationSvc.stop();
-      }
+      if (res.is_online) this.locationSvc.start(id);
+      else this.locationSvc.stop();
     } catch {
       this.online.set(false);
       this.onlineUntil.set(null);
       this.scheduleOfflineTimer(null);
       this.locationSvc.stop();
+      if (online) this.error.set('Não deu para ficar online agora. Confira a internet e tente de novo.');
+    } finally {
+      this.busyToggle.set(false);
+      void this.refreshLive();
     }
   }
 
@@ -538,46 +460,14 @@ export class EntregadorInicioPage implements OnInit {
 
   protected fmtOnlineUntil(): string {
     const d = this.onlineUntil();
-    if (!d) return '';
-    return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return d ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
   }
 
-  protected fmtPhone(e164: string | null | undefined): string {
-    if (!e164) return '';
-    const digits = e164.replace(/^\+55/, '');
-    if (digits.length === 11) return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-    if (digits.length === 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
-    return e164;
-  }
-
-  protected readonly iconChevron = faChevronRight;
-  protected readonly stateLabel = deliveryStateLabel;
-
-  protected paymentLabel(method: string): string {
-    const map: Record<string, string> = {
-      direct: 'Pagamento direto',
-      pix: 'PIX (plataforma)',
-      card: 'Cartão (plataforma)',
-    };
-    return map[method] ?? method;
-  }
-
-  protected goProfile(): void {
-    void this.router.navigate(['/entregador/perfil']);
-  }
   protected goDocumentacao(): void {
     void this.router.navigate(['/entregador/perfil/documentacao']);
   }
+
   protected goActive(deliveryId: number): void {
     void this.router.navigate(['/entregador/entrega-ativa'], { queryParams: { deliveryId } });
-  }
-  protected goEntregas(): void {
-    void this.router.navigate(['/entregador/entregas']);
-  }
-  protected goSemResposta(): void {
-    void this.router.navigate(['/entregador/sem-resposta']);
-  }
-  protected goAvaliacoes(): void {
-    void this.router.navigate(['/entregador/perfil/avaliacoes'], { queryParams: { from: 'inicio' } });
   }
 }
