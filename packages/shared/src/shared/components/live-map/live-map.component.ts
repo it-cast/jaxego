@@ -15,11 +15,22 @@ import { faLocationCrosshairs } from '@fortawesome/free-solid-svg-icons';
 import { loadLeaflet } from '@jaxego/core/map/leaflet-loader';
 import { brandPinIcon, brandTileLayer, type PinKind } from '@jaxego/core/map/map-theme';
 
+/** Pino extra (layout v4): a loja, o entregador e o destino no mesmo mapa. */
+export interface LiveMapPoint {
+  lat: number;
+  lng: number;
+  kind: PinKind;
+  title: string;
+}
+
 /**
  * jx-live-map — mapa de posição pontual (destino da entrega / entregador).
  * Redesign v3 (REDESIGN-v3.md §7): pin SVG da marca com anel pulsante (sem
  * imagem do unpkg), chip de legenda sobreposto, botão "centralizar", tiles
  * temáticos (claro/escuro via `--map-tiles-filter`). Leaflet lazy (bundle à parte).
+ *
+ * Layout v4: `points` acrescenta pinos (loja / destino) e o mapa enquadra todos. Sem
+ * `points` o comportamento é o de antes (um pino em `lat`/`lng`).
  */
 @Component({
   selector: 'jx-live-map',
@@ -68,6 +79,8 @@ export class LiveMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   /** Chip com ponto "ao vivo" piscando. */
   @Input() live = false;
   @Input() zoom = 15;
+  /** Pinos extras; o mapa enquadra o principal e todos estes. */
+  @Input() points: LiveMapPoint[] = [];
 
   private readonly cdr = inject(ChangeDetectorRef);
   protected loaded = false;
@@ -77,6 +90,11 @@ export class LiveMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   private map: any = null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private marker: any = null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private extras: any[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private L: any = null;
+  private fitted = false;
   private destroyed = false;
 
   ngAfterViewInit(): void {
@@ -86,8 +104,9 @@ export class LiveMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   ngOnChanges(): void {
     if (this.map && this.marker && this.lat != null && this.lng != null) {
       this.marker.setLatLng([this.lat, this.lng]);
-      this.map.panTo([this.lat, this.lng], { animate: true });
+      if (!this.points.length) this.map.panTo([this.lat, this.lng], { animate: true });
     }
+    if (this.map) this.syncPoints();
   }
 
   ngOnDestroy(): void {
@@ -96,6 +115,10 @@ export class LiveMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   protected recenter(): void {
+    if (this.map && this.points.length) {
+      this.fitAll(true);
+      return;
+    }
     if (this.map && this.lat != null && this.lng != null) {
       this.map.flyTo([this.lat, this.lng], this.zoom, { duration: 0.6 });
     }
@@ -122,7 +145,34 @@ export class LiveMapComponent implements AfterViewInit, OnChanges, OnDestroy {
       title: this.ariaLabel,
     }).addTo(this.map);
 
+    this.L = L;
+    this.syncPoints();
+
     this.loaded = true;
     this.cdr.markForCheck();
+  }
+
+  /** Recria os pinos extras e enquadra tudo na primeira vez (não briga com o zoom do usuário). */
+  private syncPoints(): void {
+    if (!this.map || !this.L) return;
+    for (const m of this.extras) m.remove();
+    this.extras = this.points.map((p) =>
+      this.L.marker([p.lat, p.lng], {
+        icon: brandPinIcon(this.L, p.kind),
+        keyboard: false,
+        title: p.title,
+      }).addTo(this.map),
+    );
+    if (!this.fitted && this.points.length) {
+      this.fitAll(false);
+      this.fitted = true;
+    }
+  }
+
+  private fitAll(animate: boolean): void {
+    const all: [number, number][] = this.points.map((p) => [p.lat, p.lng]);
+    if (this.lat != null && this.lng != null) all.push([this.lat, this.lng]);
+    if (all.length < 2) return;
+    this.map.fitBounds(all, { padding: [36, 36], maxZoom: 16, animate });
   }
 }

@@ -136,6 +136,11 @@ async def submit_photo_proof(
     """
     if proof_kind not in ("pickup", "delivery", "refusal"):
         raise UnsupportedProofKindError()
+    if proof_kind == "delivery" and delivery.proof_method == "code":
+        # Layout v4: a loja pediu o código do cliente; foto não substitui.
+        from app.proofs.code import CodeRequiredError
+
+        raise CodeRequiredError()
 
     # Client GPS is the primary evidence; no need to download the image for EXIF.
     if client_lat is not None and client_lng is not None:

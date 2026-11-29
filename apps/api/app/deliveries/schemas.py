@@ -43,6 +43,9 @@ class ProofMethod(str, Enum):
     photo = "photo"
     photo_reference = "photo_reference"
     otp = "otp"
+    # Layout v4 (migration 0055): o destinatário passa o código de 4 dígitos do rastreio.
+    code = "code"
+    photo_or_code = "photo_or_code"
 
 
 class CreateDeliveryBody(BaseModel):
@@ -140,6 +143,14 @@ class CreateDeliveryBody(BaseModel):
         return v
 
 
+class CourierPositionOut(BaseModel):
+    """Última posição conhecida do entregador durante a entrega (ACEITA/COLETADA)."""
+
+    lat: float
+    lng: float
+    updated_at: str
+
+
 class DeliveryOut(BaseModel):
     """Store-facing delivery view. Recipient phone is MASKED (TH-04).
 
@@ -203,6 +214,11 @@ class DeliveryOut(BaseModel):
     scheduled_at: str | None = None
     pix_qr_code: str | None = None
     pix_qr_code_base64: str | None = None
+    # Layout v4 (frente D) — só no GET /{id}. A loja vê o código para ajudar o cliente.
+    confirmation_code: str | None = None
+    eta_minutes: int | None = None
+    courier_position: CourierPositionOut | None = None
+    recipient_note: str | None = None
 
 
 class DeliveryListItem(BaseModel):
@@ -322,6 +338,11 @@ class CourierDeliveryOut(BaseModel):
     dropoff_neighborhood_name: str | None = None
     team_names: list[str] = []
     created_at: str | None
+    # Layout v4 (frente D): True quando a loja exige o código do cliente (proof_method
+    # == 'code'); em 'photo_or_code' o código é opcional e a foto também vale.
+    confirmation_required: bool = False
+    # "Avise o entregador" vindo do rastreio: vou_descer | deixar_portaria.
+    recipient_note: str | None = None
 
 
 class CourierDeliveryListItem(BaseModel):

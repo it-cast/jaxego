@@ -64,8 +64,20 @@ DELIVERY_STATES = (
 # `card`/`pix` are accepted by the enum but rejected by the rule ("em breve").
 PAYMENT_METHODS = ("direct", "card", "pix")
 
-# Proof-of-delivery method (D-01). Only `photo` active here; `otp` is "em breve".
-PROOF_METHODS = ("photo", "photo_reference", "otp")
+# Proof-of-delivery method (D-01). `code` / `photo_or_code` (layout v4, migration 0055):
+# o destinatário recebe um código de 4 dígitos no rastreio e o entregador digita ao
+# entregar. `otp` segue "em breve"; `none` é o finalize-no-proof.
+PROOF_METHODS = ("none", "photo", "photo_reference", "otp", "code", "photo_or_code")
+
+# "Avise o entregador" (rastreio público, layout v4).
+RECIPIENT_NOTE_KINDS = ("vou_descer", "deixar_portaria")
+
+
+def new_confirmation_code() -> str:
+    """Código de 4 dígitos que o destinatário passa ao entregador (CSPRNG). Nunca logar."""
+    import secrets
+
+    return f"{secrets.randbelow(10_000):04d}"
 
 # Dispatch mode (Phase 8 will add cascade/broadcast); `direct` placeholder here.
 DISPATCH_MODES = ("direct",)
@@ -117,6 +129,14 @@ class Delivery(Base, AreaScopedMixin, TimestampMixin):
     dispatch_mode: Mapped[str] = mapped_column(String(16), nullable=False, default="direct")
     payment_method: Mapped[str] = mapped_column(String(16), nullable=False, default="direct")
     proof_method: Mapped[str] = mapped_column(String(16), nullable=False, default="photo")
+    # Código de confirmação (layout v4): gerado na criação, mostrado só ao portador do
+    # link de rastreio a partir de COLETADA e à loja. [SEGREDO] nunca em log.
+    confirmation_code: Mapped[str | None] = mapped_column(
+        String(4), nullable=True, default=new_confirmation_code
+    )
+    # Recado do destinatário pelo rastreio ("vou_descer" | "deixar_portaria").
+    recipient_note: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    recipient_note_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME, nullable=True)
 
     # --- Pickup (the store's own address — revealed freely) ---
     pickup_address: Mapped[str] = mapped_column(String(255), nullable=False)

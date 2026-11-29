@@ -67,6 +67,9 @@ from app.tracking.public import router as public_tracking_router  # noqa: E402
 
 api_router.include_router(public_tracking_router)
 api_router.include_router(proofs_router)
+from app.proofs.courier_router import router as courier_code_router  # noqa: E402
+
+api_router.include_router(courier_code_router)  # layout v4: /v1/courier/deliveries/{id}/confirm-code
 api_router.include_router(push_subscriptions_router)
 api_router.include_router(payments_direct_router)
 

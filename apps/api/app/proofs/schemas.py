@@ -61,3 +61,13 @@ class ProofResponse(BaseModel):
     # When the geofence fails and low_confidence is not yet reached, the UI shows
     # "fora do raio (tentativa N)"; failed_attempts lets it render the counter.
     failed_attempts: int = 0
+
+
+class ConfirmCodeRequest(BaseModel):
+    """Código de 4 dígitos que o cliente passou ao entregador (layout v4)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=4, max_length=8)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)

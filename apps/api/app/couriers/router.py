@@ -468,6 +468,9 @@ def _courier_delivery_out(delivery, recipient, *, merchant_trade_name: str | Non
         receipt_method=delivery.receipt_method,
         notes=delivery.notes,
         created_at=delivery.created_at.isoformat() if delivery.created_at else None,
+        # Layout v4 (frente D). O código em si NUNCA vai para o entregador.
+        confirmation_required=delivery.proof_method == "code",
+        recipient_note=delivery.recipient_note,
     )
 
 

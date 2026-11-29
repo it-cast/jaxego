@@ -720,7 +720,7 @@ async def get_delivery(
             select(Team.name).where(Team.id.in_(delivery.team_ids))
         )).scalars().all()
         team_names = list(rows)
-    return _delivery_out(
+    out = _delivery_out(
         delivery, recipient,
         courier_name=courier_name,
         neighborhood_name=neighborhood_name,
@@ -733,6 +733,19 @@ async def get_delivery(
         courier_total_deliveries=courier_total_deliveries,
         courier_since=courier_since,
     )
+    # Layout v4 (frente D): código do cliente, posição ao vivo e previsão de chegada.
+    from app.deliveries.schemas import CourierPositionOut
+    from app.tracking.live import ao_vivo
+
+    vivo = await ao_vivo(session, delivery=delivery)
+    out.confirmation_code = delivery.confirmation_code
+    out.recipient_note = delivery.recipient_note
+    out.eta_minutes = vivo.eta_minutes
+    if vivo.posicao is not None:
+        out.courier_position = CourierPositionOut(
+            lat=vivo.posicao.lat, lng=vivo.posicao.lng, updated_at=vivo.posicao.at.isoformat()
+        )
+    return out
 
 
 @router.post("/{delivery_id}/cancel", response_model=DeliveryOut)

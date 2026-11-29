@@ -1,118 +1,299 @@
-// Public tracking page (tela 26) — redesign v3 §6.3/§7. Mobile-first (≤ 560px
-// column), dark hero header + cards that overlap it, map as the page hero.
-// Tokens only (Gate 2).
+// Rastreio público — layout v4 (wireframes/v4/Rastreio.html). Celular primeiro
+// (coluna de até 480px), cabeçalho escuro, mapa sobreposto ao cabeçalho, cartões
+// embaixo ao alcance do polegar. Só tokens (Gate 2), zero hex.
 
 :host {
   display: block;
 }
 
-.jx-track-page {
+.jx-track {
   min-height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
   color: var(--text);
 }
 
-.jx-track-page__hero {
-  padding: var(--jx-space-6) var(--jx-space-4) var(--jx-space-9);
-  background: var(--hero-gradient);
-  color: var(--jx-neutral-0);
-  text-align: center;
-  border-radius: 0 0 var(--jx-radius-2xl) var(--jx-radius-2xl);
+// --- Cabeçalho escuro --------------------------------------------------------
+.jx-track__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jx-space-1);
+  padding: var(--jx-space-5) var(--jx-space-4) var(--jx-space-8);
+  background: var(--jx-neutral-950);
+  color: var(--jx-neutral-50);
 }
 
-.jx-track-page__brand {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--jx-space-2);
+.jx-track__brand,
+.jx-track__store {
+  font-size: var(--jx-text-sm);
+  color: var(--jx-neutral-300);
 }
 
-.jx-track-page__logo {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--jx-radius-md);
-  background: var(--brand-gradient);
-  color: var(--jx-neutral-0);
+.jx-track__brand {
   font-weight: var(--jx-weight-extrabold);
-  box-shadow: var(--shadow-glow);
+  color: var(--jx-neutral-50);
 }
 
-.jx-track-page__name {
-  font-size: var(--jx-text-lg);
+.jx-track__title {
+  margin: 0;
+  font-family: var(--jx-font-display);
+  font-size: var(--jx-text-2xl);
+  font-weight: var(--jx-weight-bold);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+// "rapidinho" em Fraunces itálico: o único momento expressivo da tela.
+.jx-track__accent {
+  font-family: var(--jx-font-serif-accent);
+  font-style: italic;
+  font-weight: var(--jx-weight-semibold);
+  color: var(--jx-brand-400);
+}
+
+.jx-track__eta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--jx-space-3);
+  margin: var(--jx-space-1) 0 0;
+}
+
+.jx-track__eta-num {
+  font-family: var(--jx-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--jx-text-4xl);
   font-weight: var(--jx-weight-extrabold);
   letter-spacing: -0.02em;
 }
 
-// Fraunces italic "rapidinho." — the one expressive moment of the header.
-.jx-track-page__wordmark {
-  font-family: var(--jx-font-serif-accent);
-  font-style: italic;
-  font-size: var(--jx-text-lg);
-  font-weight: var(--jx-weight-medium);
-  color: var(--jx-brand-300);
-}
-
-.jx-track-page__lead {
-  margin: var(--jx-space-2) 0 0;
+.jx-track__eta-at,
+.jx-track__sub {
+  margin: 0;
   font-size: var(--jx-text-sm);
-  color: var(--jx-neutral-200);
+  color: var(--jx-neutral-300);
 }
 
-.jx-track-page__body {
+// --- Sem sinal ----------------------------------------------------------------
+.jx-track__offline {
+  margin: calc(var(--jx-space-6) * -1) var(--jx-space-3) var(--jx-space-3);
+  padding: var(--jx-space-3) var(--jx-space-4);
+  border-radius: var(--jx-radius-lg);
+  border: 1px solid var(--warning);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: var(--jx-text-sm);
+  position: relative;
+  z-index: 2;
+}
+
+// --- Mapa (sobreposto ao cabeçalho) -----------------------------------------
+.jx-track__map {
+  --jx-map-height: 230px;
+  margin: calc(var(--jx-space-5) * -1) var(--jx-space-3) 0;
+  position: relative;
+  z-index: 1;
+  border-radius: var(--jx-radius-lg);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  background: var(--surface-elevated);
+}
+
+.jx-track__offline + .jx-track__map {
+  margin-top: 0;
+}
+
+.jx-track__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--jx-space-1) var(--jx-space-3);
+  margin: 0;
+  padding: var(--jx-space-2) var(--jx-space-3);
+  font-size: var(--jx-text-xs);
+  color: var(--text-muted);
+}
+
+.jx-track__dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--jx-space-1);
+  border-radius: var(--jx-radius-full);
+  vertical-align: middle;
+}
+
+.jx-track__dot--courier {
+  background: var(--map-pin-courier);
+  box-shadow: 0 0 0 2px var(--map-pin-ring);
+}
+
+.jx-track__dot--store {
+  background: var(--info);
+}
+
+.jx-track__dot--dest {
+  background: var(--map-pin);
+}
+
+// --- Corpo ------------------------------------------------------------------
+.jx-track__body {
   display: flex;
   flex-direction: column;
   gap: var(--jx-space-4);
-  max-width: 560px;
-  margin: calc(var(--jx-space-8) * -1) auto 0;
-  padding: 0 var(--jx-space-4) var(--jx-space-6);
-}
-
-.jx-track-page__card {
   padding: var(--jx-space-4);
-  border-radius: var(--jx-radius-xl);
-  background: var(--surface-elevated);
+  flex: 1;
+}
+
+.jx-track__head + .jx-track__body {
+  margin-top: calc(var(--jx-space-5) * -1);
+}
+
+.jx-track__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jx-space-3);
+  padding: var(--jx-space-4);
+  border-radius: var(--jx-radius-lg);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-lg);
-  animation: jx-track-in var(--jx-motion-slow) var(--jx-motion-easing-out) backwards;
+  background: var(--surface-elevated);
 }
 
-.jx-track-page__card--status {
-  padding: 0;
-  background: none;
-  border: 0;
+// Código: borda forte, número grande espaçado — é o que o cliente lê em voz alta.
+.jx-track__code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jx-space-2);
+  padding: var(--jx-space-4);
+  border-radius: var(--jx-radius-lg);
+  border: 2px solid var(--text);
+  background: var(--surface-elevated);
 }
 
-.jx-track-page__map {
-  --jx-map-height: clamp(260px, 42vh, 420px);
-  border-radius: var(--jx-radius-xl);
-  box-shadow: var(--shadow-lg);
-  animation: jx-track-in var(--jx-motion-slow) var(--jx-motion-easing-out) 60ms backwards;
+.jx-track__code-title {
+  font-weight: var(--jx-weight-bold);
 }
 
-.jx-track-page__footer {
-  padding-top: var(--jx-space-2);
-  font-size: var(--jx-text-2xs);
-  color: var(--text-muted);
-  text-align: center;
+.jx-track__code-row {
+  display: flex;
+  align-items: center;
+  gap: var(--jx-space-4);
 }
 
-.jx-track-page__loading {
+.jx-track__code-num {
+  font-family: var(--jx-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--jx-text-3xl);
+  font-weight: var(--jx-weight-extrabold);
+  letter-spacing: 0.3em;
+}
+
+.jx-track__hint {
   margin: 0;
   font-size: var(--jx-text-sm);
   color: var(--text-muted);
+}
+
+.jx-track__vehicle {
+  margin: 0;
+  padding-top: var(--jx-space-2);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--jx-text-sm);
+  color: var(--text-muted);
+}
+
+.jx-track__notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jx-space-2);
+}
+
+.jx-track__label {
+  font-size: var(--jx-text-xs);
+  font-weight: var(--jx-weight-semibold);
+  color: var(--text-muted);
+}
+
+.jx-track__note-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--jx-space-2);
+}
+
+.jx-track__btn {
+  flex: 1 1 150px;
+  min-height: 48px;
+  padding: 0 var(--jx-space-4);
+  border-radius: var(--jx-radius-md);
+  border: 1px solid var(--text);
+  background: var(--surface-elevated);
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--jx-weight-semibold);
+  cursor: pointer;
+  transition:
+    background var(--jx-motion-fast, 120ms) var(--jx-motion-easing-out),
+    color var(--jx-motion-fast, 120ms) var(--jx-motion-easing-out);
+
+  &:hover:not(:disabled) {
+    background: var(--surface-hover);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.jx-track__btn--on {
+  background: var(--text);
+  color: var(--text-inverse);
+
+  &:hover:not(:disabled) {
+    background: var(--text);
+  }
+}
+
+.jx-track__pay {
+  margin: 0;
+  font-size: var(--jx-text-sm);
+  color: var(--text-muted);
+}
+
+.jx-track__money {
+  font-family: var(--jx-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.jx-track__foot {
+  margin: auto 0 0;
+  padding-top: var(--jx-space-2);
+  font-size: var(--jx-text-xs);
+  color: var(--text-muted);
   text-align: center;
 }
 
-@keyframes jx-track-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
+// --- Esqueleto --------------------------------------------------------------
+.jx-track__sk {
+  display: block;
+  height: 14px;
+  border-radius: var(--jx-radius-sm);
+  background: var(--bg-muted);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .jx-track-page__card,
-  .jx-track-page__map {
-    animation: none;
-  }
+.jx-track__head .jx-track__sk {
+  background: var(--jx-neutral-800);
+}
+
+.jx-track__sk--title {
+  height: 28px;
+  width: 80%;
 }
