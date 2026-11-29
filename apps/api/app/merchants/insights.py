@@ -11,6 +11,7 @@ daqui além do bairro (RN-013: endereço completo fica no detalhe da entrega).
   ponto de virada avulso x assinatura, projeção do mês e frete médio por bairro.
 - `POST /v1/merchants/me/rota` — geocodifica o destino digitado e mede a rota a
   partir da loja (mapa A → B e "2,4 km, cerca de 9 min" na tela Chamar).
+- `GET /v1/merchants/me/deliveries/{id}/linha` — horários das etapas e resumo da comprovação.
 - `GET /v1/merchants/me/financeiro/export.csv?competencia=YYYY-MM` — as entregas
   do mês em CSV (separador `;`, decimal com vírgula, como o Excel pt-BR abre).
 """
@@ -555,3 +556,77 @@ async def post_rota(body: RotaBody, session: SessionDep, scope: MerchantScopeDep
             route.degraded,
         )
     return out
+
+
+# ---------------------------------------------------------------------------
+# A linha da entrega (layout v4, Loja · Entrega): horários e comprovação resumida
+# ---------------------------------------------------------------------------
+class ProvaResumo(BaseModel):
+    foto: bool
+    gps_distancia_m: int | None
+
+
+class LinhaOut(BaseModel):
+    created_at: str | None
+    accepted_at: str | None
+    accept_seconds: int | None
+    collected_at: str | None
+    delivered_at: str | None
+    finalized_at: str | None
+    cancelled_at: str | None
+    coleta: ProvaResumo | None
+    entrega: ProvaResumo | None
+
+
+def _iso(dt: datetime | None) -> str | None:
+    return ensure_aware_utc(dt).isoformat() if dt is not None else None
+
+
+@router.get("/deliveries/{delivery_id}/linha", response_model=LinhaOut)
+async def get_linha(delivery_id: int, session: SessionDep, scope: MerchantScopeDep) -> LinhaOut:
+    """Horários de cada etapa e resumo da comprovação. Só da loja autenticada (404 se não for)."""
+    from app.core.exceptions import NotFoundError
+    from app.proofs.models import DeliveryProof
+
+    d = (
+        await session.execute(
+            select(Delivery).where(
+                Delivery.id == delivery_id,
+                Delivery.merchant_id == scope.merchant_id,
+                Delivery.area_id == scope.area_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if d is None:
+        raise NotFoundError("Entrega não encontrada.")
+    proofs = (
+        (await session.execute(select(DeliveryProof).where(DeliveryProof.delivery_id == d.id)))
+        .scalars()
+        .all()
+    )
+
+    def resumo(kind: str) -> ProvaResumo | None:
+        p = next((x for x in proofs if x.proof_kind == kind), None)
+        if p is None:
+            return None
+        return ProvaResumo(
+            foto=p.storage_key is not None,
+            gps_distancia_m=round(p.distance_m) if p.distance_m is not None else None,
+        )
+
+    accept_s = None
+    if d.accepted_at is not None and d.created_at is not None:
+        accept_s = max(
+            0, int((ensure_aware_utc(d.accepted_at) - ensure_aware_utc(d.created_at)).total_seconds())
+        )
+    return LinhaOut(
+        created_at=_iso(d.created_at),
+        accepted_at=_iso(d.accepted_at),
+        accept_seconds=accept_s,
+        collected_at=_iso(d.collected_at),
+        delivered_at=_iso(d.delivered_at),
+        finalized_at=_iso(d.finalized_at),
+        cancelled_at=_iso(d.cancelled_at),
+        coleta=resumo("pickup"),
+        entrega=resumo("delivery"),
+    )

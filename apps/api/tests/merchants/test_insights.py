@@ -147,3 +147,101 @@ def test_ponto_de_virada_calcula() -> None:
     assert pv.break_even_count == 20  # ceil(2990 / 150)
     assert pv.remaining == 6 and not pv.reached
     assert ponto_de_virada(pro, [free, pro], 14) is None
+
+
+# ---------------------------------------------------------------------------
+# Conversa da entrega (recados da loja ao entregador)
+# ---------------------------------------------------------------------------
+async def _entrega(session_factory, seed, token: str, state: str, **kw) -> int:
+    async with session_factory() as s:
+        d = _delivery(seed, token=token, state=state, **kw)
+        s.add(d)
+        await s.commit()
+        await s.refresh(d)
+        return d.id
+
+
+@pytest.mark.asyncio
+async def test_conversa_grava_e_lista(delivery_seed, auth_client, session_factory) -> None:
+    did = await _entrega(session_factory, delivery_seed, "tok-c1", "ACEITA")
+    tokens = await login(auth_client, delivery_seed.owner_email, delivery_seed.password)
+    h = bearer(tokens["access_token"])
+    r = await auth_client.post(
+        f"/v1/merchants/me/deliveries/{did}/conversa", json={"text": "Ligar ao chegar"}, headers=h
+    )
+    assert r.status_code == 201
+    assert r.json()["author"] == "loja"
+    lst = await auth_client.get(f"/v1/merchants/me/deliveries/{did}/conversa", headers=h)
+    assert [n["text"] for n in lst.json()] == ["Ligar ao chegar"]
+
+
+@pytest.mark.asyncio
+async def test_conversa_so_com_entregador_a_caminho(
+    delivery_seed, auth_client, session_factory
+) -> None:
+    did = await _entrega(session_factory, delivery_seed, "tok-c2", "CRIADA")
+    tokens = await login(auth_client, delivery_seed.owner_email, delivery_seed.password)
+    r = await auth_client.post(
+        f"/v1/merchants/me/deliveries/{did}/conversa",
+        json={"text": "Oi"},
+        headers=bearer(tokens["access_token"]),
+    )
+    assert r.status_code in (400, 422)
+
+
+@pytest.mark.asyncio
+async def test_conversa_de_outra_loja_da_404(delivery_seed, auth_client, session_factory) -> None:
+    did = await _entrega(
+        session_factory,
+        delivery_seed,
+        "tok-c3",
+        "ACEITA",
+        merchant_id=delivery_seed.other_merchant_id,
+        area_id=delivery_seed.area_b_id,
+    )
+    tokens = await login(auth_client, delivery_seed.owner_email, delivery_seed.password)
+    h = bearer(tokens["access_token"])
+    assert (await auth_client.get(f"/v1/merchants/me/deliveries/{did}/conversa", headers=h)).status_code == 404
+    r = await auth_client.post(
+        f"/v1/merchants/me/deliveries/{did}/conversa", json={"text": "x"}, headers=h
+    )
+    assert r.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_conversa_limite_de_recados(delivery_seed, auth_client, session_factory) -> None:
+    did = await _entrega(session_factory, delivery_seed, "tok-c4", "COLETADA")
+    tokens = await login(auth_client, delivery_seed.owner_email, delivery_seed.password)
+    h = bearer(tokens["access_token"])
+    for i in range(20):
+        r = await auth_client.post(
+            f"/v1/merchants/me/deliveries/{did}/conversa", json={"text": f"n{i}"}, headers=h
+        )
+        assert r.status_code == 201
+    r = await auth_client.post(
+        f"/v1/merchants/me/deliveries/{did}/conversa", json={"text": "demais"}, headers=h
+    )
+    assert r.status_code in (400, 422)
+
+
+@pytest.mark.asyncio
+async def test_linha_da_entrega_e_isolada_por_loja(
+    delivery_seed, auth_client, session_factory
+) -> None:
+    mine = await _entrega(session_factory, delivery_seed, "tok-l1", "ACEITA")
+    other = await _entrega(
+        session_factory,
+        delivery_seed,
+        "tok-l2",
+        "ACEITA",
+        merchant_id=delivery_seed.other_merchant_id,
+        area_id=delivery_seed.area_b_id,
+    )
+    tokens = await login(auth_client, delivery_seed.owner_email, delivery_seed.password)
+    h = bearer(tokens["access_token"])
+    ok = await auth_client.get(f"/v1/merchants/me/deliveries/{mine}/linha", headers=h)
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["accepted_at"] is not None and body["coleta"] is None
+    nope = await auth_client.get(f"/v1/merchants/me/deliveries/{other}/linha", headers=h)
+    assert nope.status_code == 404

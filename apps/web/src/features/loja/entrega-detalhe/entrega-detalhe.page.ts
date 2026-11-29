@@ -3,592 +3,74 @@ import {
   Component,
   OnDestroy,
   OnInit,
+  computed,
   inject,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
-import { StateBadgeComponent } from '@jaxego/shared/components/state-badge/state-badge.component';
-import { LiveMapComponent } from '@jaxego/shared/components/live-map/live-map.component';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { Trail, TrailMapComponent } from '@jaxego/shared/components/trail-map/trail-map.component';
-import {
-  packageLabel as fmtPackage,
-} from '@jaxego/shared/util/delivery-format';
-import {
-  TrackingState,
-} from '@jaxego/shared/components/tracking-timeline/tracking-timeline.component';
-import { DeliveryListItem } from '@jaxego/shared/models/delivery.models';
+import { packageLabel as fmtPackage } from '@jaxego/shared/util/delivery-format';
+import { TrackingState } from '@jaxego/shared/components/tracking-timeline/tracking-timeline.component';
 import { DeliveryService } from '../entregas/delivery.service';
 import { FavoritosService } from '../favoritos/favoritos.service';
+import { BalcaoMapComponent, type BalcaoPin } from '../balcao/balcao-map.component';
+import { ESTADO_CURTO, estadoDot, type DeliveryDetailV4 } from '../entregas/delivery-v4.models';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { faStar, faBan, faCopy, faCheck } from '@fortawesome/free-solid-svg-icons';
 
+interface ProvaResumo {
+  foto: boolean;
+  gps_distancia_m: number | null;
+}
+
+interface Linha {
+  created_at: string | null;
+  accepted_at: string | null;
+  accept_seconds: number | null;
+  collected_at: string | null;
+  delivered_at: string | null;
+  finalized_at: string | null;
+  cancelled_at: string | null;
+  coleta: ProvaResumo | null;
+  entrega: ProvaResumo | null;
+}
+
+interface Recado {
+  id: number;
+  author: string;
+  text: string;
+  sent_at: string;
+}
+
+/** Recados prontos da loja ao entregador (wireframe Loja-Entrega · Conversa). */
+const RECADOS_RAPIDOS = [
+  'Cliente pediu troco para R$ 100',
+  'Deixar na portaria',
+  'Ligar ao chegar',
+] as const;
+
 /**
- * Store delivery detail (tela 13). Reuses jx-tracking-timeline + jx-state-badge.
- *
- * Responsive 2-column ≥760px collapses to 1 (responsive-breakpoint-strategy).
- * Cancel is only offered pre-acceptance (CORRECAO-249/250 — the backend state
- * machine no longer allows CANCELADA from ACEITA/COLETADA, so the button
- * simply disappears once a courier accepts). The recipient phone is already
- * masked by the backend (RN-022 / TH-04). The public tracking link /r/{token}
- * is shown for sharing.
+ * Entrega em detalhe (layout v4): "a linha" de estados no topo, mapa com a
+ * previsão de chegada, e à direita entregador, conversa, comprovação e valores.
+ * Campos que o backend de entregas ainda pode não mandar (código, ETA, posição)
+ * aparecem só quando existem.
  */
 @Component({
   selector: 'jx-entrega-detalhe-page',
   standalone: true,
-  imports: [
-    FormsModule,
-    StateBadgeComponent,
-    LiveMapComponent,
-    TrailMapComponent,
-    FaIconComponent,
-  ],
+  imports: [FormsModule, RouterLink, BalcaoMapComponent, TrailMapComponent, FaIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <main class="jx-detail">
-      @if (delivery(); as d) {
-        <!-- Header: ID + badge -->
-        <header class="jx-detail__header">
-          <h1 class="jx-detail__title">Entrega #{{ d.id }}</h1>
-          @if (d.state !== 'AGUARDANDO_PAGAMENTO') {
-            <jx-state-badge [state]="trackingState(d)" variant="dashboard" />
-          } @else {
-            <span class="jx-detail__pix-badge">Aguardando pagamento</span>
-          }
-        </header>
-
-        <!-- ── Modo PIX: aguardando pagamento ───────────────────────────── -->
-        @if (d.state === 'AGUARDANDO_PAGAMENTO') {
-          <div class="jx-detail__pix-screen" role="status" aria-live="polite">
-            <p class="jx-detail__pix-hint">Escaneie o QR code ou copie o código para pagar via PIX. O entregador será chamado automaticamente após a confirmação.</p>
-            @if (d.pix_qr_code_base64) {
-              <img
-                class="jx-detail__pix-qr"
-                [src]="d.pix_qr_code_base64"
-                alt="QR Code PIX"
-              />
-            }
-            @if (d.pix_qr_code) {
-              <div class="jx-detail__pix-copy-row">
-                <input
-                  class="jx-detail__pix-code"
-                  [value]="d.pix_qr_code"
-                  readonly
-                  aria-label="Código PIX copia e cola"
-                />
-                <button
-                  type="button"
-                  class="jx-detail__pix-copy-btn"
-                  (click)="copyPix(d.pix_qr_code)"
-                  [attr.aria-label]="pixCopied() ? 'Copiado' : 'Copiar código PIX'"
-                >
-                  @if (pixCopied()) {
-                    <fa-icon [icon]="iconCheck" />
-                  } @else {
-                    <fa-icon [icon]="iconCopy" />
-                  }
-                </button>
-              </div>
-              @if (pixCopied()) {
-                <p class="jx-detail__pix-copied-msg">Código copiado!</p>
-              }
-            }
-            <p class="jx-detail__pix-waiting">Aguardando confirmação de pagamento…</p>
-          </div>
-
-        } @else {
-
-        <!-- ── Modo normal ───────────────────────────────────────────────── -->
-
-        <!-- Banners contextuais -->
-        @if (d.state === 'AGENDADA') {
-          <div class="jx-detail__banner jx-detail__banner--info" role="status">
-            ⏰ Agendada para {{ fmtScheduled(d.scheduled_at) }}. O entregador será chamado automaticamente.
-          </div>
-        }
-        <!-- Timeline horizontal -->
-        <div class="jx-detail__htl" aria-label="Progresso da entrega">
-          @for (step of hSteps(d); track step.key; let last = $last) {
-            <div class="jx-detail__htl-step" [class.jx-detail__htl-step--done]="step.done" [class.jx-detail__htl-step--current]="step.current">
-              <div class="jx-detail__htl-dot">{{ step.done ? '●' : step.current ? '◉' : '○' }}</div>
-              <div class="jx-detail__htl-label">{{ step.label }}</div>
-            </div>
-            @if (!last) {
-              <div class="jx-detail__htl-line" [class.jx-detail__htl-line--done]="step.done"></div>
-            }
-          }
-        </div>
-
-        <!-- GIF de busca (abaixo da timeline) -->
-        @if (trackingState(d) === 'CRIADA') {
-          <div class="jx-detail__searching" role="status" aria-live="polite">
-            <img src="/searching.gif" alt="" aria-hidden="true" class="jx-detail__searching-gif" />
-            <span>Procurando entregador… a oferta foi enviada aos entregadores online da área.</span>
-          </div>
-        }
-
-        <!-- Grid principal -->
-        <div class="jx-detail__grid">
-
-          <!-- Coluna esquerda: conteúdo -->
-          <section class="jx-detail__main">
-
-            <!-- Card: Endereço de entrega -->
-            <div class="jx-detail__card">
-              <h2 class="jx-detail__card-title">Endereço de entrega</h2>
-              <dl class="jx-detail__dl">
-                @if (d.dropoff_address) {
-                  <dt>Rua / Logradouro</dt>
-                  <dd>{{ d.dropoff_address }}@if (d.dropoff_number) {, {{ d.dropoff_number }}}</dd>
-                }
-                @if (d.dropoff_neighborhood_name) {
-                  <dt>Bairro</dt>
-                  <dd>{{ d.dropoff_neighborhood_name }}</dd>
-                }
-                @if (d.dropoff_complement) {
-                  <dt>Complemento</dt>
-                  <dd>{{ d.dropoff_complement }}</dd>
-                }
-                @if (d.dropoff_reference) {
-                  <dt>Referência</dt>
-                  <dd class="jx-detail__italic">{{ d.dropoff_reference }}</dd>
-                }
-                @if (d.pickup_address) {
-                  <dt>Coleta (loja)</dt>
-                  <dd>{{ d.pickup_address }}@if (d.pickup_neighborhood) { — {{ d.pickup_neighborhood }}}</dd>
-                }
-              </dl>
-            </div>
-
-            <!-- Linha: Destinatário + Entregador, lado a lado -->
-            <div class="jx-detail__row">
-              <div class="jx-detail__card">
-                <h2 class="jx-detail__card-title">Destinatário</h2>
-                <dl class="jx-detail__dl">
-                  <dt>Nome</dt>
-                  <dd>{{ d.recipient_name ?? '—' }}</dd>
-                  <dt>Telefone</dt>
-                  <dd class="jx-detail__mono">{{ fmtPhone(d.recipient_phone) }}</dd>
-                  @if (d.team_names && d.team_names.length) {
-                    <dt>Equipes acionadas</dt>
-                    <dd>{{ d.team_names.join(', ') }}</dd>
-                  }
-                  @if (d.price_cents != null) {
-                    <dt>Valor</dt>
-                    <dd class="jx-detail__price">{{ fmtCents(d.price_cents) }}</dd>
-                  }
-                  <dt>Link de rastreio</dt>
-                  <dd>
-                    <a class="jx-detail__link" [href]="'/r/' + d.public_token">/r/{{ d.public_token }}</a>
-                  </dd>
-                </dl>
-              </div>
-
-              <!-- Card: Entregador (só aparece após a entrega ser aceita) -->
-              @if (d.courier_id) {
-                <div class="jx-detail__card">
-                  <h2 class="jx-detail__card-title">Entregador</h2>
-                  <dl class="jx-detail__dl">
-                    <dt>Nome</dt>
-                    <dd>{{ d.courier_name ?? '—' }}</dd>
-                    <dt>Telefone</dt>
-                    <dd class="jx-detail__mono">{{ fmtPhone(d.courier_phone) }}</dd>
-                    @if (d.courier_vehicle_type) {
-                      <dt>Veículo</dt>
-                      <dd>
-                        {{ vehicleLabel(d.courier_vehicle_type) }}@if (d.courier_vehicle_plate) { — {{ d.courier_vehicle_plate }}}
-                      </dd>
-                    }
-                    <dt>Avaliação</dt>
-                    <dd>
-                      @if (d.courier_rating != null) {
-                        <fa-icon [icon]="iconStar" aria-hidden="true" class="jx-detail__courier-star" />
-                        {{ d.courier_rating }} ({{ d.courier_rating_count }} avaliaç{{ d.courier_rating_count === 1 ? 'ão' : 'ões' }})
-                      } @else {
-                        Ainda sem avaliações
-                      }
-                    </dd>
-                    <dt>Entregas concluídas</dt>
-                    <dd>{{ d.courier_total_deliveries ?? 0 }}</dd>
-                    @if (d.price_cents != null) {
-                      <dt>Valor da corrida</dt>
-                      <dd class="jx-detail__price">{{ fmtCents(d.price_cents) }}</dd>
-                    }
-                    @if (d.courier_since) {
-                      <dt>Na plataforma desde</dt>
-                      <dd>{{ fmtDate(d.courier_since) }}</dd>
-                    }
-                  </dl>
-                </div>
-              }
-            </div>
-
-            <!-- Card de mapa (redesign v3 §7) -->
-            @if (coords(d); as c) {
-              <div class="jx-detail__map-card">
-                <jx-live-map
-                  [lat]="c.lat"
-                  [lng]="c.lng"
-                  kind="destination"
-                  [label]="d.dropoff_neighborhood_name ? 'Destino · ' + d.dropoff_neighborhood_name : 'Destino da entrega'"
-                  ariaLabel="Mapa do destino da entrega"
-                />
-              </div>
-            }
-            <!-- Trajeto do entregador (courier_locations, 7 dias) -->
-            @if (trail(); as t) {
-              <div class="jx-detail__card jx-detail__trail" data-teste="entrega-trajeto">
-                <h2 class="jx-detail__card-title">Trajeto do entregador</h2>
-                <jx-trail-map [trail]="t" ariaLabel="Mapa do trajeto do entregador nesta entrega" />
-                <p class="jx-detail__trail-nota">
-                  Posições a cada 1 min durante a entrega{{ ativa(d) ? ', atualizando sozinho' : '' }}. Guardado por {{ t.retention_days }} dias.
-                </p>
-              </div>
-            }
-          </section>
-
-          <!-- Coluna direita: meta + ações -->
-          <aside class="jx-detail__aside">
-
-            <!-- Card: Itens / Observações -->
-            @if (d.items_description || (d.items_quantity && d.items_quantity > 1) || d.notes || packageLabel(d)) {
-              <div class="jx-detail__card">
-                <h2 class="jx-detail__card-title">Itens e observações</h2>
-                <dl class="jx-detail__dl">
-                  @if (d.items_description) {
-                    <dt>Descrição</dt>
-                    <dd>{{ d.items_description }}</dd>
-                  }
-                  @if (d.items_quantity && d.items_quantity > 1) {
-                    <dt>Quantidade</dt>
-                    <dd>{{ d.items_quantity }} itens</dd>
-                  }
-                  @if (packageLabel(d)) {
-                    <dt>Pacote</dt>
-                    <dd>{{ packageLabel(d) }}</dd>
-                  }
-                  @if (d.notes) {
-                    <dt>Observações</dt>
-                    <dd class="jx-detail__italic">{{ d.notes }}</dd>
-                  }
-                </dl>
-              </div>
-            }
-
-            <!-- Ação: Cancelar -->
-            @if (canCancel(d)) {
-              <button type="button" class="jx-detail__cancel" (click)="cancel(d)">
-                {{ cancelLabel(d) }}
-              </button>
-            }
-
-            <!-- Ações: Favoritar / Bloquear entregador -->
-            @if (d.state === 'FINALIZADA' && d.courier_id) {
-              <div class="jx-detail__courier-actions">
-                <button
-                  type="button"
-                  class="jx-detail__fav-btn"
-                  [class.jx-detail__fav-btn--active]="isFavorited()"
-                  [disabled]="favProcessing() || isBlocked()"
-                  (click)="toggleFavorite(d.courier_id!)"
-                >
-                  <fa-icon [icon]="iconStar" aria-hidden="true" />
-                  {{ isFavorited() ? 'Favoritado' : 'Favoritar' }}
-                </button>
-                <button
-                  type="button"
-                  class="jx-detail__block-btn"
-                  [class.jx-detail__block-btn--active]="isBlocked()"
-                  [disabled]="blockProcessing() || isFavorited()"
-                  (click)="toggleBlock(d.courier_id!)"
-                >
-                  <fa-icon [icon]="iconBan" aria-hidden="true" />
-                  {{ isBlocked() ? 'Bloqueado' : 'Bloquear' }}
-                </button>
-              </div>
-            }
-
-            <!-- Avaliação -->
-            @if (d.state === 'FINALIZADA' && !rated()) {
-              <section class="jx-detail__rating">
-                <h3 class="jx-detail__rating-title">Avaliar entregador</h3>
-                <div class="jx-detail__stars">
-                  @for (s of [1, 2, 3, 4, 5]; track s) {
-                    <button
-                      type="button"
-                      class="jx-detail__star"
-                      [class.jx-detail__star--on]="s <= selectedStars()"
-                      (click)="selectedStars.set(s)"
-                      [attr.aria-label]="s + ' estrela' + (s > 1 ? 's' : '')"
-                    >★</button>
-                  }
-                </div>
-                <textarea
-                  class="jx-detail__comment"
-                  [(ngModel)]="ratingComment"
-                  placeholder="Comentário (opcional)"
-                  maxlength="500"
-                  rows="2"
-                ></textarea>
-                <button
-                  type="button"
-                  class="jx-detail__rate-btn"
-                  [disabled]="selectedStars() === 0 || ratingSubmitting()"
-                  (click)="submitRating(d)"
-                >{{ ratingSubmitting() ? 'Enviando...' : 'Enviar avaliação' }}</button>
-              </section>
-            }
-
-            @if (rated()) {
-              <section class="jx-detail__rating-done">
-                <h3 class="jx-detail__rating-title">Sua avaliação</h3>
-                <div class="jx-detail__stars-display">
-                  @for (s of [1, 2, 3, 4, 5]; track s) {
-                    <span class="jx-detail__star-fixed" [class.jx-detail__star-fixed--on]="s <= selectedStars()">★</span>
-                  }
-                </div>
-                @if (ratingComment.trim()) {
-                  <p class="jx-detail__rating-comment">"{{ ratingComment }}"</p>
-                }
-                @if (justRated()) {
-                  <p class="jx-detail__rated-msg">Avaliação enviada. Obrigado!</p>
-                }
-              </section>
-            }
-          </aside>
-        </div>
-        } <!-- end @else (modo normal) -->
-
-      } @else if (notFound()) {
-        <p class="jx-detail__empty" role="status">Entrega não encontrada.</p>
-      } @else {
-        <p class="jx-detail__empty" role="status" aria-live="polite">Carregando…</p>
-      }
-    </main>
-  `,
+  templateUrl: './entrega-detalhe.page.html',
   styleUrl: './entrega-detalhe.page.scss',
-  styles: [
-    `
-      /* Banners */
-      .jx-detail__banner {
-        padding: var(--jx-space-3) var(--jx-space-4);
-        border-radius: var(--jx-radius-md);
-        font-size: var(--jx-text-sm);
-        margin-bottom: var(--jx-space-2);
-      }
-      .jx-detail__banner--info {
-        background: var(--brand-wash);
-        border-left: 3px solid var(--brand);
-        color: var(--text);
-      }
-      .jx-detail__banner--warn {
-        background: var(--warning-bg);
-        border: 1px solid var(--warning);
-        color: var(--text);
-      }
-      /* Searching GIF */
-      .jx-detail__searching {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: var(--jx-space-2);
-        background: var(--jx-color-brand-50);
-        border: 1px solid var(--jx-color-brand-100);
-        border-radius: var(--jx-radius-md);
-        padding: var(--jx-space-3);
-        color: var(--jx-color-brand-700, var(--brand));
-        font-size: var(--jx-text-sm);
-        margin-bottom: var(--jx-space-3);
-        text-align: center;
-      }
-      .jx-detail__searching-gif {
-        width: min(20em, 100%);
-        height: auto;
-        border-radius: var(--jx-radius-sm);
-      }
-      /* Timeline horizontal */
-      /* "A linha" (layout v4): estados como estações. Cheio = feito, anel tangerina = agora,
-         vazado = falta. Forma + rótulo carregam o estado, não só a cor. */
-      .jx-detail__htl {
-        display: flex;
-        align-items: flex-start;
-        gap: 0;
-        overflow-x: auto;
-        padding: var(--jx-space-3) 4px;
-        scrollbar-width: none;
-      }
-      .jx-detail__htl::-webkit-scrollbar { display: none; }
-      .jx-detail__htl-step {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: var(--jx-space-2);
-        width: 72px;
-        color: var(--text-muted);
-        font-size: var(--jx-text-xs);
-        text-align: center;
-        flex-shrink: 0;
-      }
-      .jx-detail__htl-dot {
-        box-sizing: border-box;
-        width: 13px;
-        height: 13px;
-        border: 3px solid var(--border-strong);
-        border-radius: var(--jx-radius-full);
-        background: var(--surface-elevated);
-        font-size: 0;
-        line-height: 0;
-        color: transparent;
-      }
-      .jx-detail__htl-step--done {
-        color: var(--text);
-        .jx-detail__htl-dot { background: var(--text); border-color: var(--text); }
-      }
-      .jx-detail__htl-step--current {
-        color: var(--text);
-        .jx-detail__htl-dot { border-color: var(--brand); box-shadow: 0 0 0 4px var(--brand-wash-border); }
-        .jx-detail__htl-label { font-weight: var(--jx-weight-bold); }
-      }
-      .jx-detail__htl-label { line-height: 1.2; }
-      .jx-detail__htl-line {
-        flex: 1;
-        min-width: 16px;
-        height: 3px;
-        background: var(--border-strong);
-        align-self: flex-start;
-        margin: 5px -30px 0;
-        flex-shrink: 0;
-      }
-      .jx-detail__htl-line--done { background: var(--text); }
-      /* Cards */
-      .jx-detail__card {
-        background: var(--surface-elevated, var(--surface));
-        border: 1px solid var(--border);
-        border-radius: var(--jx-radius-lg);
-        padding: var(--jx-space-4);
-        display: flex;
-        flex-direction: column;
-        gap: var(--jx-space-3);
-      }
-      .jx-detail__trail { --jx-map-height: clamp(260px, 42vh, 420px); }
-      .jx-detail__trail-nota { margin: 0; font-size: var(--jx-text-xs); color: var(--text-muted); }
-      .jx-detail__card-title {
-        margin: 0;
-        font-size: var(--jx-text-sm);
-        font-weight: var(--jx-weight-semibold);
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: var(--text-muted);
-      }
-      /* DL grid */
-      .jx-detail__dl {
-        display: grid;
-        grid-template-columns: auto 1fr;
-        gap: var(--jx-space-1) var(--jx-space-3);
-        margin: 0;
-        font-size: var(--jx-text-sm);
-        dt { color: var(--text-muted); white-space: nowrap; }
-        dd { margin: 0; color: var(--text); word-break: break-word; }
-      }
-      .jx-detail__italic { font-style: italic; }
-      .jx-detail__price { font-weight: var(--jx-weight-semibold); color: var(--brand); }
-      /* Linha Itens + Entregador lado a lado (responsive-breakpoint-strategy) */
-      .jx-detail__row {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        gap: var(--jx-space-4);
-        align-items: start;
-      }
-      .jx-detail__courier-star {
-        color: var(--brand);
-        margin-right: 2px;
-      }
-      /* Map card — full column width, responsive height (redesign v3 §7) */
-      .jx-detail__map-card {
-        --jx-map-height: clamp(240px, 38vh, 380px);
-      }
-      /* PIX payment screen */
-      .jx-detail__pix-badge {
-        display: inline-block;
-        padding: 2px var(--jx-space-2);
-        border-radius: var(--jx-radius-sm);
-        background: var(--brand-wash);
-        color: var(--brand);
-        font-size: var(--jx-text-xs);
-        font-weight: var(--jx-weight-semibold);
-        border: 1px solid var(--brand);
-      }
-      .jx-detail__pix-screen {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: var(--jx-space-3);
-        padding: .5em 1em 1em;
-        max-width: 420px;
-        margin: var(--jx-space-4) auto 0;
-      }
-      .jx-detail__pix-hint {
-        font-size: var(--jx-text-sm);
-        color: var(--text-muted);
-        text-align: center;
-        margin: 0;
-      }
-      .jx-detail__pix-qr {
-        width: 300px;
-        height: 300px;
-        object-fit: contain;
-        border: 1px solid var(--border);
-        border-radius: var(--jx-radius-md);
-        padding: .5em 1em 1em;
-        background: var(--qr-surface); /* QR sempre em fundo branco (leitura) */
-      }
-      .jx-detail__pix-copy-row {
-        display: flex;
-        width: 100%;
-        gap: var(--jx-space-2);
-      }
-      .jx-detail__pix-code {
-        flex: 1;
-        min-width: 0;
-        padding: var(--jx-space-2) var(--jx-space-3);
-        border: 1px solid var(--border);
-        border-radius: var(--jx-radius-md);
-        background: var(--surface-sunken);
-        font-size: var(--jx-text-xs);
-        font-family: monospace;
-        color: var(--text);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .jx-detail__pix-copy-btn {
-        padding: var(--jx-space-2) var(--jx-space-3);
-        border: 1px solid var(--border);
-        border-radius: var(--jx-radius-md);
-        background: var(--surface-elevated);
-        color: var(--text);
-        cursor: pointer;
-        flex-shrink: 0;
-        &:hover { background: var(--surface-sunken); }
-      }
-      .jx-detail__pix-copied-msg {
-        font-size: var(--jx-text-xs);
-        color: var(--success);
-        margin: 0;
-      }
-      .jx-detail__pix-waiting {
-        font-size: var(--jx-text-sm);
-        color: var(--text-muted);
-        margin: 0;
-        text-align: center;
-      }
-    `,
-  ],
 })
 export class EntregaDetalhePage implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(DeliveryService);
   private readonly favService = inject(FavoritosService);
+  private readonly http = inject(HttpClient);
 
   protected readonly iconStar = faStar;
   protected readonly iconBan = faBan;
@@ -596,8 +78,17 @@ export class EntregaDetalhePage implements OnInit, OnDestroy {
   protected readonly iconCheck = faCheck;
   protected readonly pixCopied = signal(false);
 
-  protected readonly delivery = signal<DeliveryListItem | null>(null);
+  protected readonly delivery = signal<DeliveryDetailV4 | null>(null);
   protected readonly trail = signal<Trail | null>(null);
+  protected readonly linha = signal<Linha | null>(null);
+  protected readonly recados = signal<Recado[]>([]);
+  protected readonly rapidos = RECADOS_RAPIDOS;
+  protected readonly linkCopiado = signal(false);
+  protected readonly enviando = signal(false);
+  protected readonly erroRecado = signal<string | null>(null);
+  protected recadoTexto = '';
+  protected readonly estadoCurto = ESTADO_CURTO;
+  protected readonly estadoDot = estadoDot;
   protected readonly notFound = signal(false);
   protected readonly selectedStars = signal(0);
   protected readonly rated = signal(false);
@@ -626,7 +117,7 @@ export class EntregaDetalhePage implements OnInit, OnDestroy {
     }, 60_000);
   }
 
-  protected ativa(d: DeliveryListItem): boolean {
+  protected ativa(d: DeliveryDetailV4): boolean {
     return d.state === 'ACEITA' || d.state === 'COLETADA';
   }
 
@@ -648,6 +139,7 @@ export class EntregaDetalhePage implements OnInit, OnDestroy {
       return;
     }
     this.delivery.set(d);
+    void this.loadLinha(d);
     if (d.state === 'FINALIZADA') {
       const existing = await this.service.getRating(d.id);
       if (existing) {
@@ -664,6 +156,126 @@ export class EntregaDetalhePage implements OnInit, OnDestroy {
         this.isBlocked.set(blocks.some(b => b.courier_id === d.courier_id));
       }
     }
+  }
+
+  private async loadLinha(d: DeliveryDetailV4): Promise<void> {
+    try {
+      this.linha.set(
+        await firstValueFrom(this.http.get<Linha>(`/v1/merchants/me/deliveries/${d.id}/linha`)),
+      );
+    } catch {
+      this.linha.set(null);
+    }
+    if (d.courier_id) await this.loadRecados(d.id);
+  }
+
+  private async loadRecados(id: number): Promise<void> {
+    try {
+      this.recados.set(
+        await firstValueFrom(this.http.get<Recado[]>(`/v1/merchants/me/deliveries/${id}/conversa`)),
+      );
+    } catch {
+      /* conversa indisponível: a tela segue sem ela */
+    }
+  }
+
+  /** Conversa só existe com entregador a caminho (o backend recusa fora disso). */
+  protected podeConversar(d: DeliveryDetailV4): boolean {
+    return this.ativa(d);
+  }
+
+  protected async enviarRecado(d: DeliveryDetailV4, texto: string): Promise<void> {
+    const text = texto.trim();
+    if (!text || this.enviando()) return;
+    this.enviando.set(true);
+    this.erroRecado.set(null);
+    try {
+      const n = await firstValueFrom(
+        this.http.post<Recado>(`/v1/merchants/me/deliveries/${d.id}/conversa`, { text }),
+      );
+      this.recados.update((l) => [...l, n]);
+      this.recadoTexto = '';
+    } catch {
+      this.erroRecado.set('Não deu para enviar o recado. Tente de novo.');
+    }
+    this.enviando.set(false);
+  }
+
+  protected async copiarLink(d: DeliveryDetailV4): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(`${location.origin}/r/${d.public_token}`);
+      this.linkCopiado.set(true);
+      setTimeout(() => this.linkCopiado.set(false), 2500);
+    } catch {
+      /* área de transferência bloqueada: sem ação */
+    }
+  }
+
+  protected hora(iso: string | null | undefined): string {
+    if (!iso) return '';
+    return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  /** Hora prevista de chegada ("20:24") a partir dos minutos que faltam. */
+  protected chegada(d: DeliveryDetailV4): string | null {
+    if (d.eta_minutes == null) return null;
+    return this.hora(new Date(Date.now() + d.eta_minutes * 60_000).toISOString());
+  }
+
+  protected readonly pins = computed<BalcaoPin[]>(() => {
+    const d = this.delivery();
+    if (!d) return [];
+    const out: BalcaoPin[] = [];
+    if (typeof d.dropoff_lat === 'number' && typeof d.dropoff_lng === 'number') {
+      out.push({ lat: d.dropoff_lat, lng: d.dropoff_lng, label: 'B  Cliente', kind: 'destination' });
+    }
+    const p = d.courier_position;
+    if (p) out.push({ lat: p.lat, lng: p.lng, label: d.courier_name ?? 'Entregador', kind: 'courier' });
+    return out;
+  });
+
+  /** Segundos desde a última posição do entregador, para "atualizada há 8 s". */
+  protected posicaoHa(d: DeliveryDetailV4): string | null {
+    const u = d.courier_position?.updated_at;
+    if (!u) return null;
+    const s = Math.max(0, Math.round((Date.now() - new Date(u).getTime()) / 1000));
+    return s < 60 ? `${s} s` : `${Math.round(s / 60)} min`;
+  }
+
+  /** Estações de "a linha": feito, agora e falta, cada uma com o horário que existe. */
+  protected estacoes(d: DeliveryDetailV4): { rotulo: string; detalhe: string; estado: 'feito' | 'agora' | 'falta' }[] {
+    const l = this.linha();
+    const st = this.trackingState(d);
+    const ordem = ['CRIADA', 'ACEITA', 'COLETADA', 'ENTREGUE', 'FINALIZADA'];
+    const i = ordem.indexOf(st);
+    const marca = (n: number): 'feito' | 'agora' | 'falta' => (n < i ? 'feito' : n === i ? 'agora' : 'falta');
+    const eta = d.eta_minutes != null ? `chega em ${d.eta_minutes} min` : '';
+    const nome = (d.courier_name ?? '').split(' ')[0];
+    return [
+      { rotulo: 'Criada', detalhe: this.hora(l?.created_at ?? d.created_at), estado: marca(0) },
+      {
+        rotulo: nome ? `Aceita por ${nome}` : 'Aceita',
+        detalhe: l?.accepted_at
+          ? `${this.hora(l.accepted_at)}${l.accept_seconds != null ? ', em ' + l.accept_seconds + ' s' : ''}`
+          : '',
+        estado: marca(1),
+      },
+      {
+        rotulo: 'Coletada',
+        detalhe: l?.collected_at ? `${this.hora(l.collected_at)}${l.coleta?.foto ? ', foto ok' : ''}` : '',
+        estado: marca(2),
+      },
+      {
+        rotulo: st === 'COLETADA' ? 'A caminho' : 'Entregue',
+        detalhe: st === 'COLETADA' ? eta : l?.delivered_at ? this.hora(l.delivered_at) : 'foto ou código',
+        estado: st === 'COLETADA' ? 'agora' : marca(3),
+      },
+      {
+        rotulo: 'Finalizada',
+        detalhe: l?.finalized_at ? this.hora(l.finalized_at) : 'valores conferidos',
+        estado: marca(4),
+      },
+    ];
   }
 
   private async poll(): Promise<void> {
@@ -685,7 +297,7 @@ export class EntregaDetalhePage implements OnInit, OnDestroy {
     } catch { /* clipboard bloqueado — sem ação */ }
   }
 
-  protected trackingState(d: DeliveryListItem): TrackingState {
+  protected trackingState(d: DeliveryDetailV4): TrackingState {
     // SEM_RESPOSTA e AGENDADA aparecem como CRIADA para a loja — o estado interno é
     // usado apenas pelo app do entregador e pelo dispatch.
     if (d.state === 'AGENDADA' || d.state === 'SEM_RESPOSTA') return 'CRIADA';
@@ -695,7 +307,7 @@ export class EntregaDetalhePage implements OnInit, OnDestroy {
   protected readonly packageLabel = fmtPackage;
 
   /** Coords do destino para o mapa, ou null (lint/type-safe). */
-  protected coords(d: DeliveryListItem): { lat: number; lng: number } | null {
+  protected coords(d: DeliveryDetailV4): { lat: number; lng: number } | null {
     return typeof d.dropoff_lat === 'number' && typeof d.dropoff_lng === 'number'
       ? { lat: d.dropoff_lat, lng: d.dropoff_lng }
       : null;
@@ -703,11 +315,11 @@ export class EntregaDetalhePage implements OnInit, OnDestroy {
 
   /** Só pré-aceite (CORRECAO-249/250) — o backend rejeita CANCELADA a partir
    * de ACEITA/COLETADA, então o botão nem aparece depois que um entregador aceita. */
-  protected canCancel(d: DeliveryListItem): boolean {
+  protected canCancel(d: DeliveryDetailV4): boolean {
     return ['AGENDADA', 'CRIADA', 'SEM_RESPOSTA'].includes(d.state);
   }
 
-  protected cancelLabel(_d: DeliveryListItem): string {
+  protected cancelLabel(_d: DeliveryDetailV4): string {
     return 'Cancelar (sem custo)';
   }
 
@@ -719,7 +331,7 @@ export class EntregaDetalhePage implements OnInit, OnDestroy {
     });
   }
 
-  protected async submitRating(d: DeliveryListItem): Promise<void> {
+  protected async submitRating(d: DeliveryDetailV4): Promise<void> {
     if (this.selectedStars() === 0 || this.ratingSubmitting()) return;
     this.ratingSubmitting.set(true);
     const ok = await this.service.rate(d.id, this.selectedStars(), this.ratingComment.trim() || null);
@@ -759,7 +371,7 @@ export class EntregaDetalhePage implements OnInit, OnDestroy {
     this.blockProcessing.set(false);
   }
 
-  protected async cancel(d: DeliveryListItem): Promise<void> {
+  protected async cancel(d: DeliveryDetailV4): Promise<void> {
     const ok = await this.service.cancel(d.id);
     if (ok) {
       this.delivery.set({ ...d, state: 'CANCELADA' });
@@ -795,27 +407,5 @@ export class EntregaDetalhePage implements OnInit, OnDestroy {
       a_pe: 'A pé',
     };
     return (type && LABELS[type]) ?? type ?? '—';
-  }
-
-  protected hSteps(d: DeliveryListItem): { key: string; label: string; done: boolean; current: boolean }[] {
-    const state = this.trackingState(d);
-    const HAPPY: TrackingState[] = ['CRIADA', 'ACEITA', 'COLETADA', 'ENTREGUE', 'FINALIZADA'];
-    const LABELS: Record<string, string> = {
-      CRIADA: 'Criada', ACEITA: 'Aceita', COLETADA: 'Coletada', ENTREGUE: 'Entregue', FINALIZADA: 'Concluída',
-      CANCELADA: 'Cancelada', RECUSADA_NO_DESTINO: 'Recusada', SEM_RESPOSTA: 'Sem resposta',
-    };
-    if (state === 'CANCELADA' || state === 'RECUSADA_NO_DESTINO') {
-      return [
-        { key: 'CRIADA', label: 'Criada', done: true, current: false },
-        { key: state, label: LABELS[state], done: false, current: true },
-      ];
-    }
-    const idx = HAPPY.indexOf(state);
-    return HAPPY.map((s, i) => ({
-      key: s,
-      label: LABELS[s],
-      done: i < idx,
-      current: i === idx,
-    }));
   }
 }
