@@ -112,6 +112,26 @@ async def global_suspensions(
     return [AppealRead.model_validate(a) for a in appeals]
 
 
+@router.get("/rede")
+async def rede(session: SessionDep, admin: PlatformAdmin) -> list[dict]:
+    """Rede de áreas (layout v4): números, repasse, saúde e passos da preparação."""
+    from app.platform_admin import rede as rede_service
+
+    rows = await rede_service.rede_areas(session, actor_id=admin.id)
+    await session.commit()  # persiste a linha de auditoria
+    return rows
+
+
+@router.post("/areas/{area_id}/abrir")
+async def abrir_area(area_id: int, session: SessionDep, admin: PlatformAdmin) -> dict:
+    """Passo 5 da área em preparação: vai ao ar (mínimo de entregadores ativos)."""
+    from app.platform_admin import rede as rede_service
+
+    area = await rede_service.abrir_area(session, area_id=area_id, actor_id=admin.id)
+    await session.commit()
+    return {"area_id": area.id, "launch_status": area.launch_status}
+
+
 @router.get("/areas/{area_id}/revenue-share", response_model=RevenueShareRead)
 async def get_revenue_share(
     area_id: int,

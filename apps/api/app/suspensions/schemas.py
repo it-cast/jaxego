@@ -19,6 +19,8 @@ class SuspensionCreateBody(BaseModel):
     subject_type: Literal["courier", "merchant"]
     subject_id: int
     reason: str = Field(..., min_length=3, max_length=500)
+    # Layout v4: prazo do recurso escolhido pelo admin (horas). Padrão 72 h (D-05).
+    prazo_recurso_h: int = Field(default=72, ge=24, le=168)
 
 
 class AppealRead(BaseModel):
@@ -57,3 +59,29 @@ class DisputeRead(BaseModel):
     status: str
     reason: str | None
     opened_at: datetime
+    stage: str = "aberta"
+
+
+DisputeStage = Literal["aberta", "ouvindo", "decidida", "recurso"]
+
+
+class DisputeStageBody(BaseModel):
+    """Move a disputa no quadro do admin (layout v4). `decidida` só pela decisão."""
+
+    stage: Literal["aberta", "ouvindo", "recurso"]
+
+
+class DisputeCard(BaseModel):
+    """Cartão do quadro de disputas: partes, prazo e decisão (sem PII)."""
+
+    id: int
+    delivery_id: int
+    courier_id: int
+    courier_nome: str
+    loja_nome: str
+    stage: str
+    status: str
+    reason: str | None
+    decision: str | None
+    opened_at: datetime
+    vence_em: datetime

@@ -57,7 +57,12 @@ async def create_area(session: AsyncSession, body: AreaCreate) -> Area:
     ).scalar_one_or_none()
     if existing is not None:
         raise DuplicateAreaError()
-    area = Area(codename=body.codename, name=body.name, config=body.config)
+    area = Area(
+        codename=body.codename,
+        name=body.name,
+        config=body.config,
+        launch_status=body.launch_status,
+    )
     session.add(area)
     await session.flush()
     return area
@@ -286,6 +291,8 @@ async def update_zona(
         zona.name = body.name
     if body.boundary is not None:
         zona.boundary = body.boundary
+    if body.piso_cents is not None:
+        zona.piso_cents = body.piso_cents or None
     await session.flush()
     return zona
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, String, UniqueConstraint
+from sqlalchemy import JSON, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -27,6 +27,11 @@ class Area(Base, TimestampMixin):
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     # Local, configurable business rules (REQ-002) — JSON keeps it flexible.
     config: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    # Layout v4 (migration 0054): área em preparação antes de abrir os cadastros.
+    launch_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="live", server_default="live"
+    )
+    launched_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME, nullable=True)
     # Soft-archive (DRV-002): not deletable with dependents -> archive instead.
     deleted_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME, nullable=True)
 
@@ -44,6 +49,10 @@ class Zona(Base, AreaScopedMixin, TimestampMixin):
     id: Mapped[int] = mapped_column(BIG_ID, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     boundary: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Layout v4 (migration 0054): piso do frete da zona (centavos; NULL = sem piso
+    # próprio) e arquivamento (a zona sai do mapa e do despacho, fica no histórico).
+    piso_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    archived_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME, nullable=True)
 
 
 # AreaAdmin role values (subset of the 6-role taxonomy relevant to this phase).

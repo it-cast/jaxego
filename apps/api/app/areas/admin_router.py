@@ -118,3 +118,10 @@ async def patch_my_area_config(
         )
     await session.commit()
     return AreaRead.model_validate(area)
+
+
+# Layout v4 (frente C): torre, replay, ferramentas de zona e pessoas. Mesmo prefixo
+# /admin/area e mesmo papel; incluído aqui para não mexer no registro central.
+from app.areas.torre_router import router as _torre_router  # noqa: E402
+
+router.include_router(_torre_router)

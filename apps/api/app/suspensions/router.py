@@ -12,6 +12,7 @@ WHERE clause (TH-03 → 404 outside scope). Pagination is by limit/offset (curso
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
@@ -23,8 +24,10 @@ from app.suspensions import service
 from app.suspensions.schemas import (
     AppealDecisionBody,
     AppealRead,
+    DisputeCard,
     DisputeDecisionBody,
     DisputeRead,
+    DisputeStageBody,
     SuspensionCreateBody,
 )
 
@@ -54,6 +57,7 @@ async def open_suspension(
         reason=body.reason,
         actor_id=admin.id,
         cross_area_bypass=False,
+        sla=timedelta(hours=body.prazo_recurso_h),
     )
     await session.commit()
     return AppealRead.model_validate(appeal)
@@ -109,6 +113,33 @@ async def list_disputes(
     """List the area's payment disputes (Phase 9 primitive)."""
     disputes = await service.list_disputes(session, area_id=scope, limit=limit, offset=offset)
     return [DisputeRead.model_validate(d) for d in disputes]
+
+
+@disputes_router.get("/quadro", response_model=list[DisputeCard])
+async def dispute_board(
+    session: SessionDep,
+    admin: AdminArea,
+    scope: AreaScopeDep,
+) -> list[DisputeCard]:
+    """Quadro de disputas (layout v4): cartões por etapa com as partes e o prazo."""
+    rows = await service.dispute_board(session, area_id=scope)
+    return [DisputeCard.model_validate(r) for r in rows]
+
+
+@disputes_router.patch("/{dispute_id}/stage", response_model=DisputeRead)
+async def move_dispute_stage(
+    dispute_id: int,
+    body: DisputeStageBody,
+    session: SessionDep,
+    admin: AdminArea,
+    scope: AreaScopeDep,
+) -> DisputeRead:
+    """Move a disputa de etapa no quadro (audited). `decidida` só pela decisão."""
+    dispute = await service.move_dispute_stage(
+        session, dispute_id=dispute_id, area_id=scope, stage=body.stage, actor_id=admin.id
+    )
+    await session.commit()
+    return DisputeRead.model_validate(dispute)
 
 
 @disputes_router.patch("/{dispute_id}/decision", response_model=DisputeRead)

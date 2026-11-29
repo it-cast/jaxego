@@ -71,6 +71,10 @@ class PaymentDispute(Base, AreaScopedMixin, TimestampMixin):
     )
     # open | resolved. Born `open`; the Phase 15 decision sets it `resolved`.
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")
+    # Etapa no quadro do admin (migration 0054): aberta | ouvindo | decidida | recurso.
+    stage: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="aberta", server_default="aberta"
+    )
     reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
     opened_at: Mapped[datetime] = mapped_column(UTC_DATETIME, nullable=False)
 

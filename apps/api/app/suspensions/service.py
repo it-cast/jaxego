@@ -294,6 +294,9 @@ async def record_dispute_decision(
 
     before = dispute.status
     dispute.status = "resolved"
+    # Só a etapa do quadro: `decision`/`decided_*` são do caminho financeiro da
+    # plataforma (payments_direct.disputes) e não podem ser tocados aqui.
+    dispute.stage = "decidida"
     await write_audit(
         session,
         actor_id=actor_id,
@@ -370,3 +373,95 @@ async def set_revenue_share(
     )
     await session.flush()
     return row
+
+
+# ---------------------------------------------------------------------------
+# Quadro de disputas (layout v4): etapa + cartões com as partes
+# ---------------------------------------------------------------------------
+class InvalidDisputeStageError(AppError):
+    status_code = 422
+    code = "dispute_stage_invalida"
+
+    def __init__(self, msg: str) -> None:
+        super().__init__(msg)
+
+
+# Quem o admin pode mover para onde. `decidida` só pela decisão (PATCH /decision).
+DISPUTE_STAGE_MOVES: dict[str, set[str]] = {
+    "aberta": {"ouvindo"},
+    "ouvindo": {"aberta"},
+    "decidida": {"recurso"},
+    "recurso": set(),
+}
+
+
+async def move_dispute_stage(
+    session: AsyncSession,
+    *,
+    dispute_id: int,
+    area_id: int | None,
+    stage: str,
+    actor_id: int,
+) -> PaymentDispute:
+    stmt = select(PaymentDispute).where(PaymentDispute.id == dispute_id)
+    if area_id is not None:
+        stmt = stmt.where(PaymentDispute.area_id == area_id)
+    dispute = (await session.execute(stmt)).scalar_one_or_none()
+    if dispute is None:
+        raise DisputeNotFoundError()
+    current = dispute.stage or "aberta"
+    if stage == current:
+        return dispute
+    if stage not in DISPUTE_STAGE_MOVES.get(current, set()):
+        if stage == "decidida" or current in ("aberta", "ouvindo") and stage == "recurso":
+            raise InvalidDisputeStageError("Para decidir, registre a decisão da disputa.")
+        raise InvalidDisputeStageError("Essa disputa não pode ir para esta etapa.")
+    dispute.stage = stage
+    await write_audit(
+        session,
+        actor_id=actor_id,
+        action="dispute.stage",
+        area_id=dispute.area_id,
+        before={"dispute_id": dispute.id, "stage": current},
+        after={"dispute_id": dispute.id, "stage": stage},
+    )
+    await session.flush()
+    return dispute
+
+
+async def dispute_board(session: AsyncSession, *, area_id: int | None, limit: int = 200) -> list[dict]:
+    """Disputas da área com nome do entregador e da loja (uma query com join)."""
+    from app.areas.torre import DISPUTE_SLA
+    from app.couriers.models import Courier
+    from app.deliveries.models import Delivery
+    from app.merchants.models import Merchant
+
+    stmt = (
+        select(PaymentDispute, Courier.full_name, Merchant.trade_name)
+        .join(Courier, Courier.id == PaymentDispute.courier_id)
+        .join(Delivery, Delivery.id == PaymentDispute.delivery_id)
+        .join(Merchant, Merchant.id == Delivery.merchant_id)
+        .order_by(PaymentDispute.opened_at.desc())
+        .limit(limit)
+    )
+    if area_id is not None:
+        stmt = stmt.where(PaymentDispute.area_id == area_id)
+    out = []
+    for d, courier, loja in (await session.execute(stmt)).all():
+        opened = d.opened_at if d.opened_at.tzinfo else d.opened_at.replace(tzinfo=UTC)
+        out.append(
+            {
+                "id": d.id,
+                "delivery_id": d.delivery_id,
+                "courier_id": d.courier_id,
+                "courier_nome": courier,
+                "loja_nome": loja,
+                "stage": d.stage or ("decidida" if d.status == "resolved" else "aberta"),
+                "status": d.status,
+                "reason": d.reason,
+                "decision": d.decision,
+                "opened_at": opened,
+                "vence_em": opened + DISPUTE_SLA,
+            }
+        )
+    return out
