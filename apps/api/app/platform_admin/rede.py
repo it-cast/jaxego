@@ -27,7 +27,8 @@ class AreaNotReadyError(AppError):
 
     def __init__(self, ativos: int) -> None:
         super().__init__(
-            f"A área precisa de {MIN_COURIERS_TO_OPEN} entregadores ativos para abrir; tem {ativos}."
+            f"A área precisa de {MIN_COURIERS_TO_OPEN} entregadores ativos "
+            f"para abrir; tem {ativos}."
         )
 
 
@@ -39,7 +40,9 @@ def _plural(n: int, um: str, varios: str) -> str:
     return f"{n} {um if n == 1 else varios}"
 
 
-async def rede_areas(session: AsyncSession, *, actor_id: int, now: datetime | None = None) -> list[dict]:
+async def rede_areas(
+    session: AsyncSession, *, actor_id: int, now: datetime | None = None
+) -> list[dict]:
     from app.areas.models import AreaAdmin, Zona
     from app.areas.torre import DISPUTE_SLA, zona_coverage
     from app.couriers.models import CourierDocument
@@ -59,7 +62,9 @@ async def rede_areas(session: AsyncSession, *, actor_id: int, now: datetime | No
     d30 = now - timedelta(days=30)
 
     areas = list(
-        (await session.execute(select(Area).where(Area.deleted_at.is_(None)).order_by(Area.id))).scalars()
+        (
+            await session.execute(select(Area).where(Area.deleted_at.is_(None)).order_by(Area.id))
+        ).scalars()
     )
 
     async def grouped(stmt) -> dict[int, int]:
@@ -90,13 +95,17 @@ async def rede_areas(session: AsyncSession, *, actor_id: int, now: datetime | No
         .group_by(CourierDocument.area_id)
     )
     zonas_all = list(
-        (await session.execute(select(Zona).where(Zona.archived_at.is_(None)).order_by(Zona.id))).scalars()
+        (
+            await session.execute(select(Zona).where(Zona.archived_at.is_(None)).order_by(Zona.id))
+        ).scalars()
     )
 
     vencidas: dict[int, int] = {}
     for aid, opened in (
         await session.execute(
-            select(PaymentDispute.area_id, PaymentDispute.opened_at).where(PaymentDispute.status == "open")
+            select(PaymentDispute.area_id, PaymentDispute.opened_at).where(
+                PaymentDispute.status == "open"
+            )
         )
     ).all():
         if _aware(opened) + DISPUTE_SLA < now:
@@ -116,9 +125,9 @@ async def rede_areas(session: AsyncSession, *, actor_id: int, now: datetime | No
     webhook_ok: dict[int, int] = {}
     for aid, st, at in (
         await session.execute(
-            select(WebhookDelivery.area_id, WebhookDelivery.status, WebhookDelivery.created_at).where(
-                WebhookDelivery.created_at >= d30
-            )
+            select(
+                WebhookDelivery.area_id, WebhookDelivery.status, WebhookDelivery.created_at
+            ).where(WebhookDelivery.created_at >= d30)
         )
     ).all():
         at = _aware(at)
@@ -158,7 +167,11 @@ async def rede_areas(session: AsyncSession, *, actor_id: int, now: datetime | No
                 "detalhe": (
                     "sem administrador"
                     if adm is None
-                    else ("convite enviado, aguardando" if adm.last_login_at is None else f"{adm.name} já entrou")
+                    else (
+                        "convite enviado, aguardando"
+                        if adm.last_login_at is None
+                        else f"{adm.name} já entrou"
+                    )
                 ),
             },
             {
@@ -183,7 +196,11 @@ async def rede_areas(session: AsyncSession, *, actor_id: int, now: datetime | No
             saude.append(_plural(vencidas[a.id], "disputa fora do prazo", "disputas fora do prazo"))
         if kyc_fila.get(a.id):
             saude.append(
-                _plural(kyc_fila[a.id], "cadastro esperando há mais de 24 h", "cadastros esperando há mais de 24 h")
+                _plural(
+                    kyc_fila[a.id],
+                    "cadastro esperando há mais de 24 h",
+                    "cadastros esperando há mais de 24 h",
+                )
             )
 
         centro = None
@@ -211,9 +228,13 @@ async def rede_areas(session: AsyncSession, *, actor_id: int, now: datetime | No
                 "saude": saude,
                 "zonas_sem_cobertura": sem_cobertura,
                 "passos": passos,
-                "passo_atual": next((i + 1 for i, p in enumerate(passos) if not p["feito"]), len(passos)),
+                "passo_atual": next(
+                    (i + 1 for i, p in enumerate(passos) if not p["feito"]), len(passos)
+                ),
                 "centro": centro,
-                "webhook_ultima_falha": webhook_falha[a.id].isoformat() if a.id in webhook_falha else None,
+                "webhook_ultima_falha": webhook_falha[a.id].isoformat()
+                if a.id in webhook_falha
+                else None,
                 "webhook_entregues_30d": webhook_ok.get(a.id, 0),
             }
         )

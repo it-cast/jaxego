@@ -50,7 +50,9 @@ async def world(session_factory: async_sessionmaker[AsyncSession], seed: Seed) -
         await s.flush()
 
         couriers = []
-        for i, (nome, online) in enumerate([("Marcos Antônio", True), ("Dani Rocha", True), ("Léo Martins", False)]):
+        for i, (nome, online) in enumerate(
+            [("Marcos Antônio", True), ("Dani Rocha", True), ("Léo Martins", False)]
+        ):
             c = Courier(
                 area_id=area_id,
                 team_id=team.id,
@@ -73,10 +75,34 @@ async def world(session_factory: async_sessionmaker[AsyncSession], seed: Seed) -
         # Centro: Marcos R$ 6, Dani R$ 4. Cidade Nova: Léo R$ 7. Aeroporto: ninguém.
         s.add_all(
             [
-                CourierZona(area_id=area_id, courier_id=couriers[0].id, zona_id=z_centro.id, ativo=True, preco_cents=600),
-                CourierZona(area_id=area_id, courier_id=couriers[1].id, zona_id=z_centro.id, ativo=True, preco_cents=400),
-                CourierZona(area_id=area_id, courier_id=couriers[2].id, zona_id=z_nova.id, ativo=True, preco_cents=700),
-                CourierZona(area_id=area_id, courier_id=couriers[0].id, zona_id=z_nova.id, ativo=False, preco_cents=0),
+                CourierZona(
+                    area_id=area_id,
+                    courier_id=couriers[0].id,
+                    zona_id=z_centro.id,
+                    ativo=True,
+                    preco_cents=600,
+                ),
+                CourierZona(
+                    area_id=area_id,
+                    courier_id=couriers[1].id,
+                    zona_id=z_centro.id,
+                    ativo=True,
+                    preco_cents=400,
+                ),
+                CourierZona(
+                    area_id=area_id,
+                    courier_id=couriers[2].id,
+                    zona_id=z_nova.id,
+                    ativo=True,
+                    preco_cents=700,
+                ),
+                CourierZona(
+                    area_id=area_id,
+                    courier_id=couriers[0].id,
+                    zona_id=z_nova.id,
+                    ativo=False,
+                    preco_cents=0,
+                ),
             ]
         )
 
@@ -94,11 +120,19 @@ async def world(session_factory: async_sessionmaker[AsyncSession], seed: Seed) -
         bairro = Neighborhood(area_id=area_id, name="Ferreira", is_informal=False)
         s.add_all([m, bairro])
         await s.flush()
-        r = Recipient(area_id=area_id, name="Cliente", phone_e164="+5522988887777", deliveries_count=0, refusals_count=0)
+        r = Recipient(
+            area_id=area_id,
+            name="Cliente",
+            phone_e164="+5522988887777",
+            deliveries_count=0,
+            refusals_count=0,
+        )
         s.add(r)
         await s.flush()
 
-        def delivery(token: str, state: str, courier_id: int | None, created: datetime, accepted=None) -> Delivery:
+        def delivery(
+            token: str, state: str, courier_id: int | None, created: datetime, accepted=None
+        ) -> Delivery:
             return Delivery(
                 area_id=area_id,
                 merchant_id=m.id,
@@ -135,7 +169,15 @@ async def world(session_factory: async_sessionmaker[AsyncSession], seed: Seed) -
             opened_at=now - timedelta(days=6),
         )
         s.add(disputa)
-        s.add(CourierRating(area_id=area_id, delivery_id=feita.id, courier_id=couriers[0].id, merchant_id=m.id, stars=5))
+        s.add(
+            CourierRating(
+                area_id=area_id,
+                delivery_id=feita.id,
+                courier_id=couriers[0].id,
+                merchant_id=m.id,
+                stars=5,
+            )
+        )
         await s.commit()
         return {
             "area_id": area_id,
@@ -164,7 +206,9 @@ async def test_torre_lista_o_que_precisa(auth_client: AsyncClient, seed: Seed, w
     assert body["numeros"]["mediana_aceite_s"] == 40
     tipos = [p["tipo"] for p in body["precisa"]]
     assert tipos[0] == "entrega_parada"
-    assert any(p["tipo"] == "disputa" and p["dispute_id"] == world["disputa"] for p in body["precisa"])
+    assert any(
+        p["tipo"] == "disputa" and p["dispute_id"] == world["disputa"] for p in body["precisa"]
+    )
     aero = [p for p in body["precisa"] if p["tipo"] == "zona_sem_cobertura"]
     assert [p["zona_id"] for p in aero] == [world["z_aero"]]
     assert len(body["faixa"]) == 24
@@ -173,17 +217,23 @@ async def test_torre_lista_o_que_precisa(auth_client: AsyncClient, seed: Seed, w
 
 
 @pytest.mark.asyncio
-async def test_torre_de_outra_area_nao_ve(auth_client: AsyncClient, seed: Seed, world: dict) -> None:
+async def test_torre_de_outra_area_nao_ve(
+    auth_client: AsyncClient, seed: Seed, world: dict
+) -> None:
     r = await auth_client.get("/v1/admin/area/torre", headers=admin_token(seed, "b"))
     assert r.status_code == 200
     assert r.json()["precisa"] == []
-    r = await auth_client.get(f"/v1/admin/area/zonas/{world['z_centro']}/precos", headers=admin_token(seed, "b"))
+    r = await auth_client.get(
+        f"/v1/admin/area/zonas/{world['z_centro']}/precos", headers=admin_token(seed, "b")
+    )
     assert r.status_code == 404
 
 
 @pytest.mark.asyncio
 async def test_precos_e_simulacao(auth_client: AsyncClient, seed: Seed, world: dict) -> None:
-    r = await auth_client.get(f"/v1/admin/area/zonas/{world['z_centro']}/precos", headers=admin_token(seed))
+    r = await auth_client.get(
+        f"/v1/admin/area/zonas/{world['z_centro']}/precos", headers=admin_token(seed)
+    )
     assert r.json() == {
         "zona_id": world["z_centro"],
         "piso_cents": 500,
@@ -206,9 +256,13 @@ async def test_piso_e_arquivar_auditados(
     auth_client: AsyncClient, seed: Seed, world: dict, session_factory
 ) -> None:
     h = admin_token(seed)
-    r = await auth_client.put(f"/v1/admin/area/zonas/{world['z_nova']}/piso", json={"piso_cents": 650}, headers=h)
+    r = await auth_client.put(
+        f"/v1/admin/area/zonas/{world['z_nova']}/piso", json={"piso_cents": 650}, headers=h
+    )
     assert r.status_code == 200 and r.json()["piso_cents"] == 650
-    r = await auth_client.post(f"/v1/admin/area/zonas/{world['z_aero']}/arquivar", json={"arquivada": True}, headers=h)
+    r = await auth_client.post(
+        f"/v1/admin/area/zonas/{world['z_aero']}/arquivar", json={"arquivada": True}, headers=h
+    )
     assert r.json()["archived_at"] is not None
     r = await auth_client.get("/v1/admin/area/torre", headers=h)
     assert all(z["id"] != world["z_aero"] for z in r.json()["zonas"])
@@ -218,7 +272,9 @@ async def test_piso_e_arquivar_auditados(
 
 
 @pytest.mark.asyncio
-async def test_juntar_e_dividir(auth_client: AsyncClient, seed: Seed, world: dict, session_factory) -> None:
+async def test_juntar_e_dividir(
+    auth_client: AsyncClient, seed: Seed, world: dict, session_factory
+) -> None:
     h = admin_token(seed)
     r = await auth_client.post(
         "/v1/admin/area/zonas/juntar",
@@ -230,7 +286,11 @@ async def test_juntar_e_dividir(auth_client: AsyncClient, seed: Seed, world: dic
     async with session_factory() as s:
         assert await s.get(Zona, world["z_nova"]) is None
         # Léo passou para o Centro; a entrega também; Marcos ficou com uma linha só.
-        rows = (await s.execute(select(CourierZona).where(CourierZona.zona_id == world["z_centro"]))).scalars().all()
+        rows = (
+            (await s.execute(select(CourierZona).where(CourierZona.zona_id == world["z_centro"])))
+            .scalars()
+            .all()
+        )
         assert {r.courier_id for r in rows} == set(world["couriers"])
         assert (await s.get(Delivery, world["parada"])).zona_id == world["z_centro"]
 
@@ -244,7 +304,11 @@ async def test_juntar_e_dividir(auth_client: AsyncClient, seed: Seed, world: dic
     a, b = r.json()
     assert a["name"] == "Centro" and b["name"] == "Leste"
     async with session_factory() as s:
-        n = (await s.execute(select(CourierZona).where(CourierZona.zona_id == b["id"]))).scalars().all()
+        n = (
+            (await s.execute(select(CourierZona).where(CourierZona.zona_id == b["id"])))
+            .scalars()
+            .all()
+        )
         assert len(n) == 3  # nova zona herda a cobertura
 
     r = await auth_client.post(
@@ -256,7 +320,9 @@ async def test_juntar_e_dividir(auth_client: AsyncClient, seed: Seed, world: dic
 
 
 @pytest.mark.asyncio
-async def test_redespachar_so_entrega_parada(auth_client: AsyncClient, seed: Seed, world: dict, monkeypatch) -> None:
+async def test_redespachar_so_entrega_parada(
+    auth_client: AsyncClient, seed: Seed, world: dict, monkeypatch
+) -> None:
     called: list[int] = []
 
     async def fake_enqueue(did: int) -> bool:
@@ -267,7 +333,9 @@ async def test_redespachar_so_entrega_parada(auth_client: AsyncClient, seed: See
     h = admin_token(seed)
     r = await auth_client.post(f"/v1/admin/area/entregas/{world['parada']}/redespachar", headers=h)
     assert r.status_code == 200 and called == [world["parada"]]
-    r = await auth_client.post(f"/v1/admin/area/entregas/{world['parada']}/redespachar", headers=admin_token(seed, "b"))
+    r = await auth_client.post(
+        f"/v1/admin/area/entregas/{world['parada']}/redespachar", headers=admin_token(seed, "b")
+    )
     assert r.status_code == 404
 
 
@@ -296,16 +364,26 @@ async def test_quadro_de_disputas(auth_client: AsyncClient, seed: Seed, world: d
     card = r.json()[0]
     assert card["stage"] == "aberta" and card["loja_nome"] == "Lanchonete da Praça"
     d = world["disputa"]
-    assert (await auth_client.patch(f"/v1/admin/disputes/{d}/stage", json={"stage": "ouvindo"}, headers=h)).status_code == 200
-    r = await auth_client.patch(f"/v1/admin/disputes/{d}/stage", json={"stage": "recurso"}, headers=h)
+    assert (
+        await auth_client.patch(
+            f"/v1/admin/disputes/{d}/stage", json={"stage": "ouvindo"}, headers=h
+        )
+    ).status_code == 200
+    r = await auth_client.patch(
+        f"/v1/admin/disputes/{d}/stage", json={"stage": "recurso"}, headers=h
+    )
     assert r.status_code == 422
     r = await auth_client.patch(
         f"/v1/admin/disputes/{d}/decision", json={"outcome": "improcedente"}, headers=h
     )
     assert r.json()["stage"] == "decidida"
-    r = await auth_client.patch(f"/v1/admin/disputes/{d}/stage", json={"stage": "recurso"}, headers=h)
+    r = await auth_client.patch(
+        f"/v1/admin/disputes/{d}/stage", json={"stage": "recurso"}, headers=h
+    )
     assert r.status_code == 200 and r.json()["stage"] == "recurso"
-    r = await auth_client.patch(f"/v1/admin/disputes/{d}/stage", json={"stage": "ouvindo"}, headers=admin_token(seed, "b"))
+    r = await auth_client.patch(
+        f"/v1/admin/disputes/{d}/stage", json={"stage": "ouvindo"}, headers=admin_token(seed, "b")
+    )
     assert r.status_code == 404
 
 
@@ -319,9 +397,13 @@ async def plataforma(session_factory, seed: Seed) -> dict:
 
 
 @pytest.mark.asyncio
-async def test_rede_e_abrir_area(auth_client: AsyncClient, seed: Seed, world: dict, plataforma: dict) -> None:
+async def test_rede_e_abrir_area(
+    auth_client: AsyncClient, seed: Seed, world: dict, plataforma: dict
+) -> None:
     r = await auth_client.post(
-        "/v1/areas", json={"codename": "itaperuna", "name": "Itaperuna", "launch_status": "preparing"}, headers=plataforma
+        "/v1/areas",
+        json={"codename": "itaperuna", "name": "Itaperuna", "launch_status": "preparing"},
+        headers=plataforma,
     )
     assert r.status_code == 201, r.text
     nova = r.json()["id"]

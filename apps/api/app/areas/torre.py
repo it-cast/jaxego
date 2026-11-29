@@ -284,7 +284,9 @@ async def torre(session: AsyncSession, area_id: int, *, now: datetime | None = N
             {
                 "tipo": "cadastros",
                 "severidade": "media",
-                "titulo": f"{kyc_rows} cadastro{'s' if kyc_rows > 1 else ''} esperando há mais de 24 h",
+                "titulo": (
+                    f"{kyc_rows} cadastro{'s' if kyc_rows > 1 else ''} esperando há mais de 24 h"
+                ),
                 "detalhe": "A revisão é da equipe de cada entregador. Cobre as equipes.",
                 "quantidade": int(kyc_rows),
             }
@@ -307,7 +309,10 @@ async def torre(session: AsyncSession, area_id: int, *, now: datetime | None = N
                     "tipo": "disputa",
                     "severidade": "media",
                     "dispute_id": pid,
-                    "titulo": f"Disputa #{pid} vence {'hoje' if dias == 0 else f'em {dias} dia' + ('s' if dias > 1 else '')}",
+                    "titulo": (
+                        f"Disputa #{pid} vence "
+                        + ("hoje" if dias == 0 else f"em {dias} dia" + ("s" if dias > 1 else ""))
+                    ),
                     "detalhe": reason or "Pagamento direto contestado pela loja.",
                     "vence_em": _iso(due),
                 }
@@ -622,12 +627,13 @@ def _to_polygon_geojson(geom) -> dict:
     if geom.geom_type != "Polygon":
         raise ZonaGeometryError("O resultado não é um polígono.")
     m = mapping(geom)
-    return {"type": "Polygon", "coordinates": [[list(p) for p in ring] for ring in m["coordinates"]]}
+    return {
+        "type": "Polygon",
+        "coordinates": [[list(p) for p in ring] for ring in m["coordinates"]],
+    }
 
 
-async def _move_zona_refs(
-    session: AsyncSession, area_id: int, *, de: int, para: int
-) -> None:
+async def _move_zona_refs(session: AsyncSession, area_id: int, *, de: int, para: int) -> None:
     """Passa entregadores, equipes e entregas da zona `de` para `para` (merge)."""
     from app.couriers.models import CourierZona
     from app.deliveries.models import Delivery
@@ -637,15 +643,21 @@ async def _move_zona_refs(
         cz.courier_id: cz
         for cz in (
             await session.execute(
-                select(CourierZona).where(CourierZona.area_id == area_id, CourierZona.zona_id == para)
+                select(CourierZona).where(
+                    CourierZona.area_id == area_id, CourierZona.zona_id == para
+                )
             )
         ).scalars()
     }
     for cz in (
-        await session.execute(
-            select(CourierZona).where(CourierZona.area_id == area_id, CourierZona.zona_id == de)
+        (
+            await session.execute(
+                select(CourierZona).where(CourierZona.area_id == area_id, CourierZona.zona_id == de)
+            )
         )
-    ).scalars().all():
+        .scalars()
+        .all()
+    ):
         alvo = alvo_cz.get(cz.courier_id)
         if alvo is None:
             cz.zona_id = para
@@ -664,10 +676,14 @@ async def _move_zona_refs(
         ).scalars()
     }
     for tz in (
-        await session.execute(
-            select(TeamZona).where(TeamZona.area_id == area_id, TeamZona.zona_id == de)
+        (
+            await session.execute(
+                select(TeamZona).where(TeamZona.area_id == area_id, TeamZona.zona_id == de)
+            )
         )
-    ).scalars().all():
+        .scalars()
+        .all()
+    ):
         alvo = alvo_tz.get(tz.team_id)
         if alvo is None:
             tz.zona_id = para
@@ -676,10 +692,14 @@ async def _move_zona_refs(
             await session.delete(tz)
 
     for d in (
-        await session.execute(
-            select(Delivery).where(and_(Delivery.area_id == area_id, Delivery.zona_id == de))
+        (
+            await session.execute(
+                select(Delivery).where(and_(Delivery.area_id == area_id, Delivery.zona_id == de))
+            )
         )
-    ).scalars().all():
+        .scalars()
+        .all()
+    ):
         d.zona_id = para
     await session.flush()
 
@@ -745,10 +765,16 @@ async def zona_dividir(
     await session.flush()
 
     for cz in (
-        await session.execute(
-            select(CourierZona).where(CourierZona.area_id == area_id, CourierZona.zona_id == zona.id)
+        (
+            await session.execute(
+                select(CourierZona).where(
+                    CourierZona.area_id == area_id, CourierZona.zona_id == zona.id
+                )
+            )
         )
-    ).scalars().all():
+        .scalars()
+        .all()
+    ):
         session.add(
             CourierZona(
                 area_id=area_id,
@@ -759,10 +785,14 @@ async def zona_dividir(
             )
         )
     for tz in (
-        await session.execute(
-            select(TeamZona).where(TeamZona.area_id == area_id, TeamZona.zona_id == zona.id)
+        (
+            await session.execute(
+                select(TeamZona).where(TeamZona.area_id == area_id, TeamZona.zona_id == zona.id)
+            )
         )
-    ).scalars().all():
+        .scalars()
+        .all()
+    ):
         session.add(
             TeamZona(
                 area_id=area_id,
@@ -821,7 +851,9 @@ async def pessoas_entregadores(
     contagem: dict[int, int] = defaultdict(int)
     for cid, created, accepted, state in (
         await session.execute(
-            select(Delivery.courier_id, Delivery.created_at, Delivery.accepted_at, Delivery.state).where(
+            select(
+                Delivery.courier_id, Delivery.created_at, Delivery.accepted_at, Delivery.state
+            ).where(
                 Delivery.area_id == area_id,
                 Delivery.courier_id.in_(ids),
                 Delivery.created_at >= now - timedelta(days=30),
@@ -862,7 +894,9 @@ async def pessoas_entregadores(
     for c in couriers:
         if c.status == "active":
             situacao = (
-                "online, em corrida" if c.id in em_corrida else ("online" if c.is_online else "offline")
+                "online, em corrida"
+                if c.id in em_corrida
+                else ("online" if c.is_online else "offline")
             )
         else:
             situacao = {
@@ -891,7 +925,12 @@ async def pessoas_entregadores(
 
 
 async def nota_semanal(
-    session: AsyncSession, area_id: int, courier_id: int, *, semanas: int = 12, now: datetime | None = None
+    session: AsyncSession,
+    area_id: int,
+    courier_id: int,
+    *,
+    semanas: int = 12,
+    now: datetime | None = None,
 ) -> dict:
     """Média de estrelas por semana (segunda a domingo, Brasília), últimas `semanas`."""
     from app.couriers.models import Courier
