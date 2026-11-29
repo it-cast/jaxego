@@ -103,6 +103,8 @@ export interface CourierDelivery {
   price_cents: number | null;
   /** Frente D (v4): 'photo' | 'code' | 'photo_or_code'; e se o cliente precisa confirmar. */
   confirmation_required?: boolean;
+  /** Recado do cliente pelo rastreio ("vou descer", "deixar na portaria"). */
+  recipient_note?: string | null;
   fee_cents: number;
   reference_number: string | null;
   items_description: string | null;

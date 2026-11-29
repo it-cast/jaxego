@@ -123,7 +123,7 @@ const PERIOD_LABEL: Record<RunsPeriod, string> = { today: 'Hoje', week: 'Semana'
       </div>
 
       @if (selected(); as d) {
-        <div class="jx-detail-backdrop" (click)="closeDetail()"></div>
+        <div class="jx-detail-backdrop" role="presentation" (click)="closeDetail()" (keyup.escape)="closeDetail()"></div>
         <div class="jx-detail v4-sheet" role="dialog" aria-modal="true" aria-labelledby="jx-run-title">
           <div class="v4-row">
             <span class="v4-col v4-col--tight v4-grow">

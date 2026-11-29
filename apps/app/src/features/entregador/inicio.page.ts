@@ -187,8 +187,8 @@ import {
         </div>
 
         @if (showOnlineModal()) {
-          <div class="jx-home-overlay" (click)="cancelOnline()">
-            <div class="jx-home-modal" role="dialog" aria-modal="true" aria-labelledby="jx-online-title" (click)="$event.stopPropagation()">
+          <div class="jx-home-overlay" role="presentation" (click)="$event.target === $event.currentTarget && cancelOnline()" (keyup.escape)="cancelOnline()">
+            <div class="jx-home-modal" role="dialog" aria-modal="true" aria-labelledby="jx-online-title">
               <h2 class="jx-home-modal__title" id="jx-online-title">Até quando quer ficar online?</h2>
               <input
                 type="time"

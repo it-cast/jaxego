@@ -1,169 +1,149 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  inject,
-  signal,
-} from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { IonContent } from '@ionic/angular/standalone';
-import { FaIconComponent } from '@fortawesome/angular-fontawesome';
-import { faCheck, faStore, faLocationDot } from '@fortawesome/free-solid-svg-icons';
 import { AuthService } from '@jaxego/core/auth/auth.service';
-import { MoneyComponent, PageHeaderComponent } from '@jaxego/shared/components';
 import { CourierDelivery, EntregadorService } from '../entregador.service';
+import { EntregadorV4Service, brl, hhmm, km, type PickupReason, type TodaySummary } from '../v4/v4.service';
+
+/**
+ * Corrida concluída (wireframe v4 E-Concluida): ganho em destaque, dinheiro que ficou com
+ * você, meta do dia, avaliação da coleta (1 a 5 e motivos) e a próxima corrida.
+ */
+const REASONS: { id: PickupReason; label: string }[] = [
+  { id: 'pronto_na_hora', label: 'Pedido pronto na hora' },
+  { id: 'esperei_demais', label: 'Esperei demais' },
+  { id: 'endereco_errado', label: 'Endereço errado' },
+  { id: 'atendimento_bom', label: 'Atendimento bom' },
+  { id: 'pacote_mal_embalado', label: 'Pacote mal embalado' },
+];
 
 @Component({
   selector: 'jx-entregador-concluida',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonContent, MoneyComponent, FaIconComponent, PageHeaderComponent],
+  imports: [IonContent, RouterLink],
   template: `
     <ion-content>
-      <jx-page-header title="Entrega concluida" />
-      <div class="jx-done">
-        <div class="jx-done__check">
-          <fa-icon [icon]="iconCheck" aria-hidden="true" />
-        </div>
-        <h1 class="jx-done__title">
-          Entrega <span class="jx-done__accent">concluída!</span>
-        </h1>
-
+      <div class="v4-screen jx-done">
         @if (delivery(); as d) {
-          <p class="jx-done__sub">{{ stateLabel(d.state) }}</p>
+          <span class="v4-sm v4-muted">
+            Corrida <span class="v4-mono">#{{ d.id }}</span> {{ finishedLabel() }}
+          </span>
+          @if (refused()) {
+            <span class="v4-title jx-done__title">Entrega não concluída</span>
+            <p class="v4-sm v4-muted">Registramos que não foi possível entregar no destino. A equipe revisa e você é avisado.</p>
+          } @else {
+            <span class="v4-huge v4-gain" [attr.aria-label]="'Você ganhou ' + brl(earned())">{{ brl(earned(), { sign: true }) }}</span>
+          }
+          <div class="v4-row v4-row--wrap v4-sm">
+            @if (d.distance_m) {<span class="v4-chip">{{ km(d.distance_m) }}</span>}
+            @if (!refused()) {<span class="v4-chip">foto e GPS ok</span>}
+          </div>
 
-          <section class="jx-done__card">
-            <div class="jx-done__card-row">
-              <fa-icon [icon]="iconStore" class="jx-done__card-icon" aria-hidden="true" />
-              <span class="jx-done__card-label">Coleta</span>
+          @if (cashHeld(); as cash) {
+            <div class="v4-card v4-card--strong">
+              <span class="v4-title">Você está com {{ brl(cash) }} da {{ d.merchant_trade_name ?? 'loja' }}</span>
+              <span class="v4-sm v4-muted">Foi o que o cliente pagou em dinheiro. Entregue à loja na próxima coleta.</span>
+              <button type="button" class="v4-btn" [disabled]="cashHandedOver()" (click)="cashHandedOver.set(true)">
+                {{ cashHandedOver() ? 'Anotado, obrigado' : 'Já entreguei à loja' }}
+              </button>
             </div>
-            @if (d.merchant_trade_name) {
-              <strong>{{ d.merchant_trade_name }}</strong>
-            }
-            <p class="jx-done__muted">{{ d.pickup_address }}</p>
-          </section>
+          }
 
-          <section class="jx-done__card">
-            <div class="jx-done__card-row">
-              <fa-icon [icon]="iconLocation" class="jx-done__card-icon jx-done__card-icon--dest" aria-hidden="true" />
-              <span class="jx-done__card-label">Entrega</span>
-            </div>
-            @if (d.dropoff_address) {
-              <strong>{{ d.dropoff_address }}@if (d.dropoff_number) {, {{ d.dropoff_number }}}</strong>
-            }
-            @if (d.recipient_name) {
-              <p class="jx-done__muted">{{ d.recipient_name }}</p>
-            }
-          </section>
-
-          <section class="jx-done__summary">
-            <div class="jx-done__summary-row">
-              <span>Valor da corrida</span>
-              <jx-money [cents]="d.price_cents ?? d.fee_cents" />
-            </div>
-            @if (d.receipt_method) {
-              <div class="jx-done__summary-row">
-                <span>Recebimento do cliente</span>
-                <strong>{{ receiptLabel(d.receipt_method) }}</strong>
+          @if (goal(); as g) {
+            <div class="v4-col v4-col--tight">
+              <div class="v4-row v4-sm">
+                <span>Meta do dia</span>
+                <span class="v4-spacer"></span>
+                <span class="v4-mono">{{ brl(todayCents(), { noCents: true }) }} de {{ brl(g, { noCents: true }) }}</span>
               </div>
-            }
-            @if (d.courier_collection_method) {
-              <div class="jx-done__summary-row">
-                <span>Cobranca do entregador</span>
-                <strong>{{ collectionLabel(d.courier_collection_method) }}</strong>
+              <div class="v4-bar v4-bar--money" role="progressbar" [attr.aria-valuenow]="goalPct()" aria-valuemin="0" aria-valuemax="100" aria-label="Meta do dia">
+                <span [style.width.%]="goalPct()"></span>
               </div>
-            }
-          </section>
+            </div>
+          }
+
+          @if (d.state !== 'RECUSADA_NO_DESTINO') {
+            <div class="v4-col">
+              <span class="v4-label">Como foi a coleta na loja?</span>
+              @if (rated()) {
+                <span class="v4-sm v4-muted" role="status">Obrigado! Sua nota ajuda outros entregadores.</span>
+              } @else {
+                <div class="v4-row" role="group" aria-label="Nota para a loja">
+                  @for (n of [1, 2, 3, 4, 5]; track n) {
+                    <button type="button" class="v4-btn v4-btn--flex" [class.v4-btn--primary]="stars() === n" [attr.aria-pressed]="stars() === n" (click)="pick(n)">{{ n }}</button>
+                  }
+                </div>
+                @if (stars() > 0) {
+                  <div class="v4-row v4-row--wrap" role="group" aria-label="Motivos">
+                    @for (r of reasons; track r.id) {
+                      <button type="button" class="v4-chip" [class.v4-chip--on]="chosen().includes(r.id)" [attr.aria-pressed]="chosen().includes(r.id)" (click)="toggle(r.id)">{{ r.label }}</button>
+                    }
+                  </div>
+                  <button type="button" class="v4-btn" [disabled]="sending()" (click)="send()">{{ sending() ? 'Enviando…' : 'Enviar avaliação' }}</button>
+                }
+                @if (rateError()) {<p class="v4-err" role="alert">Não deu para enviar agora. Tente de novo.</p>}
+              }
+            </div>
+          }
+
+          <span class="v4-spacer"></span>
+          @if (next(); as n) {
+            <div class="v4-card">
+              <span class="v4-title">Próxima: <span class="v4-mono">#{{ n.id }}</span></span>
+              <span class="v4-sm v4-muted">{{ n.merchant_trade_name ?? 'Coleta' }}@if (n.price_cents) {, <span class="v4-mono">{{ brl(n.price_cents, { sign: true }) }}</span>}</span>
+            </div>
+            <a class="v4-btn v4-btn--primary v4-btn--xl" routerLink="/entregador/entrega-ativa" [queryParams]="{ deliveryId: n.id }">Ir para a próxima coleta</a>
+            <a class="v4-btn v4-btn--ghost" routerLink="/entregador/inicio">Voltar para a rua</a>
+          } @else {
+            <a class="v4-btn v4-btn--primary v4-btn--xl" routerLink="/entregador/inicio">Voltar para a rua</a>
+          }
+        } @else {
+          <span class="v4-muted" role="status">Carregando a corrida…</span>
+          <a class="v4-btn v4-btn--primary v4-btn--xl" routerLink="/entregador/inicio">Voltar para a rua</a>
         }
-
-        <button type="button" class="jx-done__primary" (click)="goHome()">
-          Voltar ao inicio
-        </button>
       </div>
     </ion-content>
   `,
-  styles: [`
-    .jx-done {
-      padding: var(--jx-space-5) var(--jx-space-4);
-      display: flex; flex-direction: column; align-items: center;
-      gap: var(--jx-space-3); text-align: center;
-    }
-    .jx-done__check {
-      width: 72px; height: 72px; border-radius: 50%;
-      background: var(--brand-wash);
-      color: var(--brand);
-      display: grid; place-items: center; font-size: 32px;
-    }
-    .jx-done__title {
-      font-family: var(--jx-font-display);
-      font-size: var(--jx-text-2xl); margin: 0;
-    }
-    .jx-done__accent {
-      font-family: var(--jx-font-serif-accent);
-      font-style: italic; color: var(--brand);
-    }
-    .jx-done__sub {
-      margin: 0; color: var(--text-muted); font-size: var(--jx-text-sm);
-    }
-
-    /* Cards */
-    .jx-done__card {
-      width: 100%; text-align: left;
-      display: flex; flex-direction: column; gap: var(--jx-space-1);
-      border-bottom: 1px solid var(--border);
-      padding-bottom: var(--jx-space-3);
-    }
-    .jx-done__card-row {
-      display: flex; align-items: center; gap: var(--jx-space-2);
-    }
-    .jx-done__card-icon {
-      font-size: 16px; color: var(--brand);
-    }
-    .jx-done__card-icon--dest {
-      color: hsl(0 70% 55%);
-    }
-    .jx-done__card-label {
-      font-size: var(--jx-text-xs); font-weight: 700;
-      text-transform: uppercase; letter-spacing: 0.06em;
-      color: var(--text-muted);
-    }
-    .jx-done__muted {
-      margin: 0; font-size: var(--jx-text-sm); color: var(--text-muted);
-    }
-
-    /* Summary */
-    .jx-done__summary {
-      width: 100%; text-align: left;
-      display: flex; flex-direction: column; gap: var(--jx-space-2);
-      background: var(--surface-elevated); border: 1px solid var(--border);
-      border-radius: 12px; padding: var(--jx-space-3);
-    }
-    .jx-done__summary-row {
-      display: flex; align-items: center; justify-content: space-between;
-      font-size: var(--jx-text-sm); color: var(--text-muted);
-    }
-    .jx-done__summary-row strong { color: var(--text); }
-
-    /* CTA */
-    .jx-done__primary {
-      width: 100%; min-height: 50px; margin-top: var(--jx-space-2);
-      border: 0; border-radius: 999px;
-      background: var(--brand); color: var(--brand-contrast);
-      font-size: var(--jx-text-md); font-weight: 700; cursor: pointer;
-    }
-  `],
+  styles: [`.jx-done__title { font-size: var(--jx-text-xl); }`],
 })
 export class EntregadorConcluidaPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
   private readonly svc = inject(EntregadorService);
-  private readonly router = inject(Router);
+  private readonly v4 = inject(EntregadorV4Service);
 
-  protected readonly iconCheck = faCheck;
-  protected readonly iconStore = faStore;
-  protected readonly iconLocation = faLocationDot;
+  protected readonly brl = brl;
+  protected readonly km = km;
+  protected readonly reasons = REASONS;
 
   protected readonly delivery = signal<CourierDelivery | null>(null);
+  protected readonly today = signal<TodaySummary | null>(null);
+  protected readonly others = signal<CourierDelivery[]>([]);
+  protected readonly stars = signal(0);
+  protected readonly chosen = signal<PickupReason[]>([]);
+  protected readonly rated = signal(false);
+  protected readonly sending = signal(false);
+  protected readonly rateError = signal(false);
+  protected readonly cashHandedOver = signal(false);
+
+  protected readonly refused = computed(() => this.delivery()?.state === 'RECUSADA_NO_DESTINO');
+  protected readonly earned = computed(() => {
+    const d = this.delivery();
+    return d ? (d.price_cents ?? d.fee_cents) : 0;
+  });
+  /** Dinheiro que o cliente pagou em mãos e que o entregador deve repassar à loja. */
+  protected readonly cashHeld = computed(() => {
+    const d = this.delivery();
+    return d && d.receipt_method === 'dinheiro' && d.state !== 'RECUSADA_NO_DESTINO' ? (d.price_cents ?? null) : null;
+  });
+  protected readonly goal = computed(() => this.today()?.daily_goal_cents ?? null);
+  protected readonly todayCents = computed(() => this.today()?.earnings_cents ?? 0);
+  protected readonly goalPct = computed(() => {
+    const g = this.goal();
+    return g ? Math.min(100, Math.round((this.todayCents() / g) * 100)) : 0;
+  });
+  protected readonly next = computed(() => this.others().find((o) => o.id !== this.delivery()?.id) ?? null);
 
   async ngOnInit(): Promise<void> {
     const id = Number(this.route.snapshot.paramMap.get('id') ?? 0);
@@ -174,32 +154,38 @@ export class EntregadorConcluidaPage implements OnInit {
     } catch {
       this.delivery.set(null);
     }
+    void this.v4.today(courierId).then((t) => this.today.set(t));
+    void this.svc.activeDeliveries(courierId).then((l) => this.others.set(l), () => this.others.set([]));
+    void this.v4.pickupRating(courierId, id).then((r) => {
+      if (r) this.rated.set(true);
+    });
   }
 
-  protected stateLabel(state: string): string {
-    const map: Record<string, string> = {
-      ENTREGUE: 'Entregue ao destinatário',
-      RECUSADA_NO_DESTINO: 'Recusada no destino',
-      FINALIZADA: 'Finalizada',
-    };
-    return map[state] ?? state;
+  protected finishedLabel(): string {
+    return this.refused() ? 'encerrada' : `finalizada às ${hhmm(new Date().toISOString())}`;
   }
 
-  protected receiptLabel(method: string): string {
-    const map: Record<string, string> = {
-      dinheiro: 'Dinheiro',
-      maquina_loja: 'Máquina da loja',
-      aplicativo: 'Aplicativo',
-      ja_pago: 'Já pago',
-    };
-    return map[method] ?? method;
+  protected pick(n: number): void {
+    this.stars.set(n);
   }
 
-  protected collectionLabel(method: string): string {
-    return method === 'pix_app' ? 'PIX' : 'Em mãos';
+  protected toggle(r: PickupReason): void {
+    this.chosen.update((c) => (c.includes(r) ? c.filter((x) => x !== r) : [...c, r]));
   }
 
-  protected goHome(): void {
-    void this.router.navigate(['/entregador/inicio']);
+  protected async send(): Promise<void> {
+    const courierId = this.auth.me()?.courier_id;
+    const d = this.delivery();
+    if (!courierId || !d || !this.stars()) return;
+    this.sending.set(true);
+    this.rateError.set(false);
+    try {
+      await this.v4.ratePickup(courierId, d.id, this.stars(), this.chosen());
+      this.rated.set(true);
+    } catch {
+      this.rateError.set(true);
+    } finally {
+      this.sending.set(false);
+    }
   }
 }

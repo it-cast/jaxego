@@ -159,15 +159,15 @@ function sameLatLng(a: LatLng | null, b: LatLng | null): boolean {
         </div>
 
         @if (showLightbox() && productImageUrl()) {
-          <div class="jx-ativa__lightbox" (click)="showLightbox.set(false)">
+          <div class="jx-ativa__lightbox" role="presentation" (click)="$event.target === $event.currentTarget && showLightbox.set(false)" (keyup.escape)="showLightbox.set(false)">
             <button type="button" class="jx-ativa__lightbox-close" aria-label="Fechar foto">✕</button>
-            <img [src]="productImageUrl()" alt="Foto do produto" (click)="$event.stopPropagation()" />
+            <img [src]="productImageUrl()" alt="Foto do produto" />
           </div>
         }
 
         @if (helpOpen()) {
-          <div class="jx-ativa__overlay" (click)="helpOpen.set(false)">
-            <div class="v4-sheet jx-ativa__modal" role="dialog" aria-modal="true" aria-labelledby="jx-help-title" (click)="$event.stopPropagation()">
+          <div class="jx-ativa__overlay" role="presentation" (click)="$event.target === $event.currentTarget && helpOpen.set(false)" (keyup.escape)="helpOpen.set(false)">
+            <div class="v4-sheet jx-ativa__modal" role="dialog" aria-modal="true" aria-labelledby="jx-help-title">
               <h2 class="v4-h1" id="jx-help-title">Precisa de ajuda?</h2>
               @if (helpSent()) {
                 <span class="v4-sm v4-muted" role="status">Registramos o pedido de ajuda com sua localização. A equipe da cidade vê no painel.</span>

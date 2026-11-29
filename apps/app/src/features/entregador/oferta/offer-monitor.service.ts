@@ -83,7 +83,7 @@ export class OfferMonitorService {
   private alert(offer: OfferOut): void {
     const loud = this.prefs.loudAlerts();
     this.sound.volume = loud ? 1 : 0.5;
-    this.sound.play().catch(() => {});
+    this.sound.play().catch(() => undefined);
     if (loud) navigator.vibrate?.([400, 150, 400, 150, 400]);
     if (this.prefs.speakOffer()) speakOffer(offer);
   }

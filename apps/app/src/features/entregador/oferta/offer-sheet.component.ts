@@ -66,7 +66,7 @@ import { brl, km, type OfferContext } from '../v4/v4.service';
             <li class="is-done">
               <span class="v4-title">A&nbsp; {{ o.loja_nome }}</span><br />
               <span class="v4-sm v4-muted">
-                @if (ctx()?.to_pickup_m != null) {
+                @if (ctx()?.to_pickup_m !== null && ctx()?.to_pickup_m !== undefined) {
                   Coleta a {{ km(ctx()!.to_pickup_m) }} de você@if (o.pickup_neighborhood) {, {{ o.pickup_neighborhood }}}
                 } @else {
                   {{ o.pickup_address }}

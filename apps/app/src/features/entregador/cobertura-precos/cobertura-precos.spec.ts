@@ -2,47 +2,39 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { CoberturaPrecosPage } from './cobertura-precos.page';
-import type { CoverageItem } from './coverage-list.component';
 
-interface PageInternals {
-  pisoEntrega: number;
-  pisoKm: number;
-  mode: { set: (m: 'neighborhood' | 'km') => void };
-  items: { set: (i: CoverageItem[]) => void; (): CoverageItem[] };
-  saveError: () => string | null;
-  save: () => Promise<void>;
-  warnMessage: string;
+interface Internals {
+  zones: { set: (z: unknown[]) => void; (): { draft: number; floorError: string | null }[] };
+  step: (z: unknown, dir: 1 | -1) => void;
+  dirty: () => boolean;
 }
 
-describe('CoberturaPrecosPage — floor validation (RN-015)', () => {
-  function build(): PageInternals {
+describe('CoberturaPrecosPage (v4)', () => {
+  function build(): Internals {
     TestBed.configureTestingModule({
       imports: [CoberturaPrecosPage],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
-    return TestBed.createComponent(CoberturaPrecosPage)
-      .componentInstance as unknown as PageInternals;
+    return TestBed.createComponent(CoberturaPrecosPage).componentInstance as unknown as Internals;
   }
 
-  it('blocks save and cites the floor when a price is below it', async () => {
+  it('o + e o − mexem de R$ 0,50 em R$ 0,50 e liberam o Salvar', () => {
     const page = build();
-    page.pisoEntrega = 8;
-    page.mode.set('neighborhood');
-    page.items.set([
-      { neighborhoodId: 1, name: 'Centro', covered: true, excluded: false, price: 'R$ 5,00' },
-    ]);
-    await page.save();
-    expect(page.saveError()).toContain('abaixo do piso');
-    // The blocked item carries an inline error that cites the floor (R$ 8,00).
-    const item = page.items()[0];
-    expect(item.priceError).toContain('R$ 8,00');
+    const z = { zona_id: 1, zona_nome: 'Centro', ativo: true, draft: 600, original: 600, median: null, floorError: null };
+    page.zones.set([z]);
+    expect(page.dirty()).toBeFalse();
+    page.step(z, 1);
+    expect(page.zones()[0].draft).toBe(650);
+    expect(page.dirty()).toBeTrue();
+    page.step(page.zones()[0], -1);
+    expect(page.dirty()).toBeFalse();
   });
 
-  it('the RN-003 warn message cites the floor (never hardcoded)', () => {
+  it('o preço nunca fica negativo', () => {
     const page = build();
-    page.pisoEntrega = 8;
-    page.mode.set('neighborhood');
-    expect(page.warnMessage).toContain('R$ 8,00');
-    expect(page.warnMessage).toContain('coleta');
+    const z = { zona_id: 1, zona_nome: 'Centro', ativo: true, draft: 0, original: 0, median: null, floorError: null };
+    page.zones.set([z]);
+    page.step(z, -1);
+    expect(page.zones()[0].draft).toBe(0);
   });
 });
