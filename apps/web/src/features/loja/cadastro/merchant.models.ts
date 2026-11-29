@@ -29,7 +29,27 @@ export interface SignupRequest {
   plan_code?: string;
   lat?: number;
   lng?: number;
+  /** Layout v4 (migration 0051): campos opcionais do cadastro novo. */
+  legal_name?: string;
+  contact_name?: string;
+  expected_monthly_deliveries?: number;
+  pickup_instructions?: string;
+  whatsapp_opt_in?: boolean;
+  referral_source?: ReferralSource;
 }
+
+/** Origem do cadastro — lista fechada do backend (app/core/legal.py). */
+export type ReferralSource =
+  | 'indicacao'
+  | 'instagram'
+  | 'whatsapp'
+  | 'menu_certo'
+  | 'loja'
+  | 'panfleto'
+  | 'outro';
+
+/** Versão dos Termos que o cadastro mostra (o backend grava a vigente no aceite). */
+export const TERMS_VERSION = '2026-11';
 
 /** POST /v1/merchants/signup response (201). */
 export interface SignupResponse {

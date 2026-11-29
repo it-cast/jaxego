@@ -35,7 +35,7 @@ import {
   maskPhone,
   phoneToE164,
 } from '@jaxego/shared/util/br-format';
-import { AreaOption, MERCHANT_ERROR } from './merchant.models';
+import { AreaOption, MERCHANT_ERROR, TERMS_VERSION, type ReferralSource } from './merchant.models';
 import { MerchantService } from './merchant.service';
 import { AuthService } from '@jaxego/core/auth/auth.service';
 import { environment } from '../../../environments/environment';
@@ -155,7 +155,37 @@ export class CadastroLojaPage implements OnDestroy {
     bairro: [''],
     uf: [''],
     consent: [false, Validators.requiredTrue],
+    // Layout v4 (todos opcionais)
+    legal_name: ['', Validators.maxLength(160)],
+    contact_name: ['', Validators.maxLength(120)],
+    whatsapp_opt_in: [false],
+    pickup_instructions: ['', Validators.maxLength(255)],
+    volume: [''],
+    referral_source: [''],
   });
+
+  protected readonly termsVersion = TERMS_VERSION;
+  protected readonly volumes = [
+    { rotulo: 'Até 10', valor: '10' },
+    { rotulo: '10 a 20', valor: '20' },
+    { rotulo: '20 a 50', valor: '50' },
+    { rotulo: 'Mais de 50', valor: '80' },
+  ];
+  protected readonly origens: { rotulo: string; valor: ReferralSource }[] = [
+    { rotulo: 'Menu Certo', valor: 'menu_certo' },
+    { rotulo: 'Indicação', valor: 'indicacao' },
+    { rotulo: 'Instagram', valor: 'instagram' },
+    { rotulo: 'WhatsApp', valor: 'whatsapp' },
+    { rotulo: 'Outra loja', valor: 'loja' },
+    { rotulo: 'Panfleto', valor: 'panfleto' },
+    { rotulo: 'Outro', valor: 'outro' },
+  ];
+
+  /** Alterna uma opção de chip; clicar de novo na marcada limpa. */
+  protected escolher(campo: 'volume' | 'referral_source', valor: string): void {
+    const c = this.form.controls[campo];
+    c.setValue(c.value === valor ? '' : valor);
+  }
 
   protected readonly isLastStep = computed(() => this.current() === STEPS.length - 1);
 
@@ -441,6 +471,12 @@ export class CadastroLojaPage implements OnDestroy {
       plan_code: this.selectedPlan(),
       lat: this.gpsLat ?? undefined,
       lng: this.gpsLng ?? undefined,
+      legal_name: f.legal_name.trim() || undefined,
+      contact_name: f.contact_name.trim() || undefined,
+      whatsapp_opt_in: f.whatsapp_opt_in,
+      pickup_instructions: f.pickup_instructions.trim() || undefined,
+      expected_monthly_deliveries: f.volume ? Number(f.volume) : undefined,
+      referral_source: (f.referral_source || undefined) as ReferralSource | undefined,
     });
     this.loading.set(false);
 
