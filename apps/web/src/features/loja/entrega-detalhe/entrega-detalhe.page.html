@@ -127,7 +127,7 @@
                 <span class="jx-detail__courier-info">
                   <strong>{{ d.courier_name ?? '—' }}</strong>
                   <span class="jx-detail__muted">
-                    @if (d.courier_rating != null) {
+                    @if ((d.courier_rating ?? null) !== null) {
                       <fa-icon [icon]="iconStar" aria-hidden="true" /> <span class="jx-detail__mono">{{ d.courier_rating }}</span>
                       ({{ d.courier_rating_count }})
                     } @else {
@@ -227,10 +227,10 @@
               </div>
             </div>
             <ul class="jx-detail__facts">
-              @if (linha()?.coleta?.gps_distancia_m != null) {
+              @if ((linha()?.coleta?.gps_distancia_m ?? null) !== null) {
                 <li>GPS na coleta: <span class="jx-detail__mono">{{ linha()!.coleta!.gps_distancia_m }} m</span> da loja</li>
               }
-              @if (linha()?.entrega?.gps_distancia_m != null) {
+              @if ((linha()?.entrega?.gps_distancia_m ?? null) !== null) {
                 <li>GPS na entrega: <span class="jx-detail__mono">{{ linha()!.entrega!.gps_distancia_m }} m</span> do destino</li>
               }
               @if (d.confirmation_code && (d.state === 'COLETADA' || d.state === 'ENTREGUE' || d.state === 'FINALIZADA')) {
@@ -243,7 +243,7 @@
 
           <section class="jx-detail__box" aria-label="Valores">
             <dl class="jx-detail__vals">
-              @if (d.price_cents != null) {
+              @if ((d.price_cents ?? null) !== null) {
                 <dt>Frete{{ d.courier_name ? ', vai para ' + d.courier_name.split(' ')[0] : '' }}</dt>
                 <dd class="jx-detail__mono">{{ fmtCents(d.price_cents) }}</dd>
               }

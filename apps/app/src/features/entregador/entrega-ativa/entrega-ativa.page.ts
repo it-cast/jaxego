@@ -132,6 +132,10 @@ function sameLatLng(a: LatLng | null, b: LatLng | null): boolean {
               @if (d.notes) {<span class="v4-muted">Recado: {{ d.notes }}</span>}
             </div>
 
+            @if (recipientNoteLabel(); as aviso) {
+              <p class="v4-chip v4-chip--warn" role="status">Cliente avisou: {{ aviso }}</p>
+            }
+
             @if (productImageUrl()) {
               <button type="button" class="jx-ativa__thumb" (click)="showLightbox.set(true)" aria-label="Ver foto do produto">
                 <img [src]="productImageUrl()" alt="Foto do produto" />
@@ -399,6 +403,15 @@ export class EntregadorEntregaAtivaPage implements OnInit {
       ja_pago: 'Já pago',
     };
     return map[this.delivery()?.receipt_method ?? ''] ?? '';
+  }
+
+  /** Recado do cliente pelo rastreio (frente D): "vou descer" ou "deixar na portaria". */
+  protected recipientNoteLabel(): string {
+    const map: Record<string, string> = {
+      vou_descer: 'vai descer para receber',
+      deixar_portaria: 'pode deixar na portaria',
+    };
+    return map[this.delivery()?.recipient_note ?? ''] ?? '';
   }
 
   protected pickupMapsUrl(): string {

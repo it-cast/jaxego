@@ -11,7 +11,7 @@
 Tudo nullable: reversível e sem lock longo.
 
 Revision ID: 0055
-Revises: 0051
+Revises: 0054
 Create Date: 2026-11-29
 """
 
@@ -23,7 +23,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0055"
-down_revision = "0051"
+down_revision = "0054"
 branch_labels = None
 depends_on = None
 

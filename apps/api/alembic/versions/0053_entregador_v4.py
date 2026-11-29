@@ -10,7 +10,7 @@
 Tudo nullable ou tabela nova: reversível, sem backfill e sem lock longo.
 
 Revision ID: 0053
-Revises: 0051 (re-encadeada no merge com as outras frentes do v4)
+Revises: 0052
 Create Date: 2026-11-29
 """
 
@@ -20,7 +20,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0053"
-down_revision = "0051"
+down_revision = "0052"
 branch_labels = None
 depends_on = None
 
