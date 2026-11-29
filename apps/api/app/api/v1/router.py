@@ -20,6 +20,7 @@ from app.merchants.favorites import router as merchants_dispatch_router
 from app.merchants.router import admin_router as merchants_admin_router
 from app.merchants.router import interest_router
 from app.merchants.router import router as merchants_router
+from app.merchants.insights import router as merchants_insights_router
 from app.neighborhoods.router import router as neighborhoods_router
 from app.plans.router import router as plans_router
 
@@ -39,6 +40,7 @@ from app.teams.team_admin_router import router as team_admin_router  # noqa: E40
 api_router.include_router(team_admin_router)
 
 # Phase 4 domain sub-routers (F-01).
+api_router.include_router(merchants_insights_router)  # layout v4: turno + financeiro
 api_router.include_router(merchants_router)
 api_router.include_router(merchants_admin_router)
 api_router.include_router(plans_router)
