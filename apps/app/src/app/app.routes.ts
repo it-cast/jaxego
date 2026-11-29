@@ -16,9 +16,8 @@ const authRoutes: Routes = [
   },
   {
     path: 'esqueci-senha',
-    data: { profile: 'entregador' },
     loadComponent: () =>
-      import('@jaxego/shared/features/auth/esqueci-senha.page').then((m) => m.EsqueciSenhaPage),
+      import('../features/auth/esqueci-senha.page').then((m) => m.AppEsqueciSenhaPage),
   },
 ];
 
